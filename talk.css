@@ -1,0 +1,29 @@
+/* comments and corrections, at the end of a subject's page (talk.js) */
+.talk{margin-top:56px;padding-top:28px;border-top:1px solid var(--line)}.tk-l{max-width:680px}
+.tk-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.tk-d{width:min(540px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line2);border-radius:14px;background:var(--bg);color:var(--t1);overflow:auto;overscroll-behavior:contain}.tk-d::backdrop{background:rgb(0 0 0/.55)}.tk-d>div{padding:14px 18px 18px}.tk-d .ib{margin-right:-8px}
+.tk-d textarea{min-height:128px}.tk-d.sent form{display:none}.tk-d.sent .tk-n{margin:6px 0 4px;color:var(--t1);font-size:15px}
+.talk h2 span{margin-left:8px;font-weight:400;color:var(--t3)}
+.tk-c{position:relative;margin-top:12px;border:1px solid var(--line2);border-radius:10px;background:var(--bg)}
+.tk-c textarea{display:block;width:100%;min-height:84px;max-height:340px;padding:11px 13px 4px;border:0;background:none;color:inherit;font:inherit;font-size:15px;line-height:22px;resize:none;field-sizing:content;scrollbar-width:thin}
+.tk-c ::placeholder{color:var(--t3);opacity:1}
+.tk-f{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px}
+.tk-f input{flex:1;min-width:0;height:32px;padding:0 5px;border:0;background:none}
+.tk-b{height:32px;padding:0 12px;display:flex;align-items:center;gap:7px;flex:none;border:1px solid var(--line2);border-radius:8px;font-size:13.5px;font-weight:500;white-space:nowrap}.tk-b:hover{background:var(--s1)}
+.tk-b.p{justify-content:center;min-width:64px;background:var(--t1);border-color:var(--t1);color:var(--bg)}.tk-b.p:hover{background:var(--t1);opacity:.88}
+.tk-b:disabled,.tk-b.p:disabled{opacity:.4;cursor:default}.busy .tk-b.p:disabled{opacity:.7}.tk-b:disabled:not(.p):hover{background:none}
+.tk-i{display:block;flex:none}.busy textarea,.busy .tk-f input,.busy .tk-a{opacity:.55}
+.tk-c.drop{background:var(--s1);border-color:var(--box)}
+.tk-c.drop:after{content:"Drop files here";position:absolute;inset:0;display:grid;place-items:center;border-radius:9px;background:var(--s1);font-weight:500;pointer-events:none}
+.tk-a{display:grid;gap:6px;padding:6px 8px 0}
+.tk-a li{display:flex;align-items:center;gap:10px;min-width:0;padding:5px;border:1px solid var(--line);border-radius:8px}
+.tk-k{width:34px;height:34px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:5px;background:var(--s2);color:var(--t2);font-size:10px;font-weight:600}.tk-k img{width:100%;height:100%;object-fit:cover}
+.tk-m{flex:1;min-width:0;font-size:13px;line-height:17px}.tk-m b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}.tk-m small{font-size:12px;color:var(--t3)}
+.tk-a button{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:6px;color:var(--t3)}.tk-a button:hover{color:var(--t1);background:var(--s2)}
+.tk-n{margin-top:9px;color:var(--t2);text-wrap:pretty;overflow-wrap:anywhere}.tk-n:empty{display:none}.tk-n.bad{color:light-dark(#b3261e,#f28b82)}
+.tk-l{margin:0;padding:0;list-style:none}.tk-l li{margin-top:20px}.tk-w{display:flex;align-items:baseline;gap:9px}.tk-w b{min-width:0;overflow-wrap:anywhere;font-weight:600}.tk-w time{flex:none;font-size:13px;color:var(--t3)}
+.tk-l p{margin-top:2px;font-size:15px;line-height:22px;white-space:pre-wrap;overflow-wrap:anywhere}.tk-l+.tk-b{margin-top:20px}
+@media (max-width:899px){.tk-c textarea,.tk-f input{font-size:16px}.tk-b,.tk-f input{height:40px}.tk-b{padding:0 14px;font-size:14px}.tk-a button{width:40px;height:40px;margin:-3px}}
+.tk-footer{max-width:var(--tx);margin-top:var(--lg);color:var(--t3);font-size:13px;line-height:20px;text-wrap:pretty}
+.tk-footer a[href]{white-space:nowrap;color:var(--t2);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.tk-footer a[href]:hover,.tk-footer a:focus-visible{color:var(--link);text-decoration-thickness:2px}

@@ -189,3 +189,8 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 }
 @media (min-width:540px) and (max-width:700px){.grid,.sim .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Keep two source pixels per CSS pixel on small timeline stills. */
+.fig .mb{max-width:var(--native,100%)}
+/* Preserve the whole image on the author's chosen backdrop when requested. */
+.fr.contain img{object-fit:contain}
