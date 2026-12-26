@@ -398,6 +398,7 @@ function chart(el, o) {
     }).join('');
     $('time', fl).dateTime = date;
     fl.classList.remove('tap', 'un'); fl.hidden = false;
+    fl.style.maxHeight = fl.style.padding = fl.style.lineHeight = fl.style.pointerEvents = '';
     // Values sit across from their labels. If one doesn't fit there, they all go under, from the same left edge.
     if ([...fl.querySelectorAll('.v b')].some(b => b.offsetTop > b.previousElementSibling.offsetTop + 4)) fl.classList.add('un');
     // Follow the date continuously, without flipping from one side to the other.
@@ -405,14 +406,21 @@ function chart(el, o) {
     const top = pw.getBoundingClientRect().top, room = innerHeight - top - 8;
     // Pick one side for the whole gesture, using the larger space on short screens.
     const below = pw.clientHeight + 6, above = top - 56 - 8;
-    fl.style.padding = fl.style.lineHeight = '';
     if (fl.offsetHeight > Math.max(above, room - below)) {
       fl.style.padding = '4px 8px'; fl.style.lineHeight = '15px';
       if (e >= 0) $('.tt', fl).style.lineHeight = 'inherit';
     }
-    const w = fl.offsetWidth, h = fl.offsetHeight, left = Math.max(0, Math.min(W - w, x - w / 2));
-    const anchor = room - below >= Math.min(240, above) ? below : -h - 8;
-    const y = Math.max(56 - top, Math.min(anchor, room - h));
+    // Never clamp a tall popup back over the labels, axis or data. Let it scroll
+    // on the roomier side if even the compact version exceeds the free space.
+    const down = room - below >= above || room - below >= Math.max(240, fl.offsetHeight);
+    const space = Math.floor(down ? room - below : above);
+    if (fl.offsetHeight > space) {
+      fl.style.maxHeight = Math.max(0, space) + 'px';
+      fl.style.pointerEvents = 'auto';
+      fl.scrollTop = 0;
+    }
+    const w = fl.offsetWidth, left = Math.max(0, Math.min(W - w, x - w / 2));
+    const y = down ? below : -fl.offsetHeight - 8;
     fl.style.transform = `translate(${Math.round(left)}px,${Math.round(y)}px)`;
   }
   function hide() { act = main; fl.hidden = true; guide.setAttribute('d', ''); dots.forEach(c => c.style.display = 'none'); mark(-1); }
@@ -446,9 +454,14 @@ function chart(el, o) {
     svg.onpointercancel = () => { start = null; hide(); }; svg.onblur = hide;
     // A mouse has already seen the detail, so a click opens the moment. A finger sees it on the first tap, and opens it with a second or by tapping the detail.
     svg.onclick = e => { if (dragged) return; const n = near(e); if (n.i < 0) return; if (!touch || again) { hide(); jump(ev[n.i].id); } else fl.classList.add('tap'); };
+    fl.style.overflowY = 'auto'; fl.style.overscrollBehavior = 'contain';
     fl.onmousedown = e => e.preventDefault();
-    fl.onclick = () => { const id = ev[act].id; hide(); jump(id); };
-    svg.onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); act = Math.min(ev.length - 1, Math.max(0, act + (fl.hidden ? 0 : d))); show(0, act); } else if (e.key === 'Enter') { e.preventDefault(); const id = ev[act].id; jump(id); $(`#${CSS.escape(id)} button.mr`)?.focus({preventScroll: true}); } else if (e.key === 'Escape' && !fl.hidden && (svg.matches(':focus-visible') || document.documentElement.classList.contains('kb'))) { hide(); e.stopPropagation(); } };
+    fl.onclick = () => { if (!fl.classList.contains('tap')) return; const id = ev[act].id; hide(); jump(id); };
+    svg.onkeydown = e => {
+      if (!fl.hidden && fl.scrollHeight > fl.clientHeight && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        e.preventDefault(); fl.scrollTop += e.key === 'ArrowDown' ? 36 : -36; return;
+      }
+      const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); act = Math.min(ev.length - 1, Math.max(0, act + (fl.hidden ? 0 : d))); show(0, act); } else if (e.key === 'Enter') { e.preventDefault(); const id = ev[act].id; jump(id); $(`#${CSS.escape(id)} button.mr`)?.focus({preventScroll: true}); } else if (e.key === 'Escape' && !fl.hidden && (svg.matches(':focus-visible') || document.documentElement.classList.contains('kb'))) { hide(); e.stopPropagation(); } };
   }
   document.addEventListener('pointerdown', e => { if (!pw.contains(e.target)) hide(); });
   draw(); document.fonts?.ready.then(draw);
