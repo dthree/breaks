@@ -70,7 +70,7 @@ if (home) {
     const show = new Set(hits.map(p => p.s));
     [...ix.pages].sort((a, b) => s === 'az' ? a.n.localeCompare(b.n) : s ? (b.r?.[s] ?? -1) - (a.r?.[s] ?? -1) : a.i - b.i).forEach(p => {
       const c = cards[p.s]; c.hidden = !show.has(p.s); grid.append(c);
-      const r = s && s !== 'az' && p.r; $('.ca', c).innerHTML = r ? `<span class="cr">${ix.rate[s]} ${p.r[s]}<i><b style="width:${p.r[s]}%"></b></i></span>` : ca[p.s];
+      const r = s && s !== 'az' && p.r; $('.ca', c).innerHTML = ca[p.s] + (r ? `<span class="cr">${ix.rate[s]} ${p.r[s]}<i><b style="width:${p.r[s]}%"></b></i></span>` : '');
     });
     boxes.forEach(b => { const n = hits.filter(p => p.t.includes(b.value)).length, l = b.closest('.t'); $('em', l).textContent = n; l.classList.toggle('off', !n && !b.checked); b.disabled = !n && !b.checked; });
     $$('.side .g').forEach(g => { const on = !!$('input:checked', g); g.toggleAttribute('data-picked', on); $('.rs', g).hidden = !on; if (on) g.setAttribute('data-open', ''); });
@@ -117,7 +117,10 @@ const flip = (m, open, quick) => {
   const y = b.getBoundingClientRect().top, was = x.offsetHeight; x.getAnimations().forEach(a => a.cancel());
   b.setAttribute('aria-expanded', open); if (open) x.removeAttribute('hidden'); else hold(reach());
   const shut = () => { if (b.getAttribute('aria-expanded') === 'false') { x.setAttribute('hidden', 'until-found'); x.style.overflow = ''; } };
-  if (quick || calm()) { if (!open) shut(); }
+  // Swap a main break's two versions at once, so they never appear together.
+  const brief = $('.brief', m);
+  if (brief) brief.hidden = open;
+  if (brief || quick || calm()) { if (!open) shut(); }
   else {
     const h = open ? x.offsetHeight : was; x.style.overflow = 'clip';
     const a = x.animate([{height: '0px', opacity: 0}, {height: h + 'px', opacity: 1}], {duration: 140, easing: 'ease-out', direction: open ? 'normal' : 'reverse', fill: 'both'});
@@ -170,7 +173,7 @@ document.addEventListener('focusout', tipOff); document.addEventListener('pointe
 
 /* ---------- chart ---------- */
 // Icons are Lucide outlines (ISC licence, lucide.dev), from app/icons.json.
-const ICON = json('cd')?.icons || {}, NAME = json('cd')?.names || {};
+const ICON = json('cd')?.icons || {};
 const DAY = 864e5, YR = 365.25 * DAY, M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const D = s => { const p = String(s).split('-').map(Number); return Date.UTC(p[0], p[1] ? p[1] - 1 : 0, p[2] || 1); };
 const when = s => { const p = s.split('-'); return (p[1] ? M[p[1] - 1] + ' ' : '') + (p[2] ? +p[2] + ', ' : '') + p[0]; };
@@ -183,8 +186,8 @@ const full = (v, s) => (s.prefix || '') + v.toLocaleString('en-US') + (s.suffix 
 const html = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const curly = s => html(s.replace(/(^|[\s(])"/g, '$1“').replace(/"/g, '”').replace(/'/g, '’'));
 const ic = (k, on, s = 14) => `<svg class="ic${on ? ' on' : ''}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${ICON[k || 'dot']}</svg>`;
-// A moment on the graph: its tag, what kind it was, when it happened, and what it was.
-const about = e => `<div class="kh">${e.nth ? `<i class="nb2">${e.nth}</i>` : `${ic(e.type, true)}${e.type ? `<b>${html(NAME[e.type])}</b>` : ''}`}<time>${when(e.date)}</time></div>${e.nth && e.type ? `<em>${html(NAME[e.type])}</em>` : ''}<p class="tt">${curly(e.title)}</p>${e.event ? `<p>${curly(e.event)}</p>` : ''}`;
+// The title on a break marker is the same specific headline as its card.
+const about = e => `<div class="kh">${e.nth ? `<i class="nb2">${e.nth}</i>` : ic(e.type, true)}<time>${when(e.date)}</time></div><p class="tt">${html(e.title)}</p>`;
 // A line whose number means nothing by itself, like Google's 0 to 100. Its values are rounded, so a change has to survive the rounding.
 const bare = s => s.unit === 'popularity';
 const times = (a, b, span) => {
@@ -216,10 +219,20 @@ function chart(el, o) {
   function draw() {
     W = Math.floor(el.clientWidth); if (!W) return;
     const phone = W < 500, plotH = phone ? 96 : 104;
-    // Break names are never cut. When they can't all fit in one row, they take two.
-    const br = ev.map((e, i) => i).filter(i => ev[i].nth), size = (p, f, g, of = br) => { const w = of.map(i => wide(ev[i].nth, f) + 2 * p); return {w, f, p, g, of, all: w.reduce((n, v) => n + v + g, -g)}; };
-    const SIZES = [[8, 12, 6], [5, 11.5, 4], [4, 10.5, 3]], fit = of => SIZES.map(z => size(...z, of)).find(q => q.all <= W), single = fit(br);
-    const nameRows = !named ? [] : single ? [single] : [0, 1].map(r => br.filter((_, k) => k % 2 === r)).map(of => fit(of) || size(3, 9.5, 2, of));
+    // Fit the actual words. Keep the label associated with its marker index
+    // even when alternating labels move to another row on a narrow chart.
+    const br = ev.map((e, i) => i).filter(i => ev[i].nth);
+    const labelFor = i => ev[i].chartLabel || ev[i].mark;
+    const size = (of, p, f, g) => {
+      const w = of.map(i => Math.ceil(wide(labelFor(i), f)) + 2 * p);
+      return {of, w, f, g, all: w.reduce((n, v) => n + v + g, -g)};
+    };
+    let nameRows = [];
+    for (let n = 1; n <= br.length; n++) {
+      nameRows = Array.from({length:n}, (_, r) => br.filter((_, k) => k % n === r)).map(of =>
+        [[8, 12, 6], [5, 11.5, 4], [4, 10.5, 3]].map(z => size(of, ...z)).find(row => row.all <= W) || size(of, 4, 10.5, 3));
+      if (nameRows.every(row => row.all <= W)) break;
+    }
     NAMES = nameRows.length ? nameRows.length * 22 - 2 : 0; ICONS = NAMES + (named ? 14 : 11); STEM = ICONS + 11; TOP = STEM + 8;
     const yb = TOP + plotH, H = yb + 20;
     // Each unit has a range of its own, so followers never flatten dollars. On the tens scale every step up is ten times the last, and a zero sits on the bottom line.
@@ -271,7 +284,7 @@ function chart(el, o) {
       ev.forEach((e, i) => { if (!e.mark || e.nth) return; const w = wide(e.mark, 12) + 16, l = Math.max(0, Math.min(W - w, pos[i] - w / 2)); if (names.every(q => q.y || l > q.r + 8 || l + w < q.l - 8)) names.push({i, l, r: l + w, f: 12, q: true, y: 0}); });
     }
     ev.forEach((e, i) => s += `<path class="ev${e.nth ? ' bk' : ''}${e.main ? ' mn' : ''}" data-e="${i}" d="M${pos[i].toFixed(1)} ${STEM}L${xs[i].toFixed(1)} ${TOP}V${yb}"/>`);
-    names.forEach(q => s += `<path class="ev${q.q ? '' : ' bk'}" data-e="${q.i}" d="M${Math.max(q.l + 8, Math.min(q.r - 8, pos[q.i])).toFixed(1)} ${q.y + 19}L${pos[q.i].toFixed(1)} ${ICONS - 9}"/><g class="tg${q.q ? ' q' : ''}" data-e="${q.i}"><rect x="${q.l.toFixed(1)}" y="${q.y}" width="${(q.r - q.l).toFixed(1)}" height="20" rx="6"/><text text-anchor="middle" x="${((q.l + q.r) / 2).toFixed(1)}" y="${q.y + 14}" style="font-size:${q.f}px">${ev[q.i].mark}</text></g>`);
+    names.forEach(q => s += `<path class="ev${q.q ? '' : ' bk'}" data-e="${q.i}" d="M${Math.max(q.l + 8, Math.min(q.r - 8, pos[q.i])).toFixed(1)} ${q.y + 19}L${pos[q.i].toFixed(1)} ${ICONS - 9}"/><g class="tg${q.q ? ' q' : ''}" data-e="${q.i}"><rect x="${q.l.toFixed(1)}" y="${q.y}" width="${(q.r - q.l).toFixed(1)}" height="20" rx="6"/><text text-anchor="middle" x="${((q.l + q.r) / 2).toFixed(1)}" y="${q.y + 14}" style="font-size:${q.f}px">${html(labelFor(q.i))}</text></g>`);
     ev.forEach((e, i) => s += `<g class="ic${e.nth ? ' bk' : ''}" data-e="${i}" transform="translate(${pos[i].toFixed(1)} ${ICONS}) scale(${scale})">${e.nth ? '<circle class="bc" r="10"/>' : ''}<g transform="translate(-6.5 -6.5) scale(.5417)">${ICON[e.type || 'dot']}</g></g>`);
     o.series.forEach((r, i) => {
       const pt = r.points.map(p => [+x(D(p.d)).toFixed(1), +yOf(p.v, r).toFixed(1)]);
@@ -305,7 +318,8 @@ function chart(el, o) {
     if (s.total) {
       if (q.add == null && (q.t === t || !q.v)) return {text: 'Never made public'};
       const note = q.t === t && q.add > 1 && q.v > q.add ? num(q.add, s) + ' of it new' : '';
-      return {y: q.y, text: num(q.v, s), note};
+      const asOf = q.t === t ? '' : ' as of ' + when(q.d);
+      return {y: q.y, text: num(q.v, s) + asOf, note};
     }
     const stamp = new Date(t).toISOString().slice(0, 10), same = q.d === (date || stamp);
     if (!stamp.startsWith(q.d) && t > p.at(-1).t) return null;
@@ -337,7 +351,7 @@ function chart(el, o) {
     if (num(was.v, s) === num(then.v, s) || Math.max(was.v, then.v) < 1.2 * Math.min(was.v, then.v)) return at;
     return {...at, text: at.text + ', then ' + num(then.v, s) + ' on ' + when(then.d)};
   }
-  function show(X, Y, e = -1) {
+  function show(X, e = -1) {
     let t, x, date;
     if (e >= 0) { x = xs[e]; t = ev[e].t; act = e; }
     else {
@@ -353,9 +367,13 @@ function chart(el, o) {
     fl.classList.remove('tap', 'un'); fl.hidden = false;
     // Values sit across from their labels. If one doesn't fit there, they all go under, from the same left edge.
     if ([...fl.querySelectorAll('.v b')].some(b => b.offsetTop > b.previousElementSibling.offsetTop + 4)) fl.classList.add('un');
-    const w = fl.offsetWidth, h = fl.offsetHeight, left = x + 14 + w <= W ? x + 14 : x - 14 - w >= 0 ? x - 14 - w : Math.max(0, W - w);
-    // Always on screen: below the names, or above the graph when there's no room under it.
-    const y0 = pw.getBoundingClientRect().top; let y = Math.max(TOP - 4, Math.min(Y - h / 2, bot - h)); if (y0 + y + h > innerHeight - 8) { const up = innerHeight - 8 - h - y0; y = up >= TOP - 4 ? up : y0 - h - 6 > 56 ? -h - 6 : up; }
+    // Follow the date continuously, without flipping from one side to the other.
+    // Keep the marker row reachable and the popup inside the visible viewport.
+    const w = fl.offsetWidth, h = fl.offsetHeight, left = Math.max(0, Math.min(W - w, x - w / 2));
+    const top = pw.getBoundingClientRect().top, room = innerHeight - top - 8;
+    // Choose the side by the plot's position, not each title's changing height.
+    const above = room < 260 && top > innerHeight / 2;
+    const y = Math.max(56 - top, Math.min(above ? -h - 8 : TOP, room - h));
     fl.style.transform = `translate(${Math.round(left)}px,${Math.round(y)}px)`;
   }
   function hide() { act = main; fl.hidden = true; guide.setAttribute('d', ''); dots.forEach(c => c.style.display = 'none'); mark(-1); }
@@ -369,8 +387,8 @@ function chart(el, o) {
       const top = Y < STEM + 6, at = top ? pos : xs, i = at.reduce((b, x, i) => Math.abs(x - X) < Math.abs(at[b] - X) ? i : b, 0);
       return {X, Y, i: Math.abs(at[i] - X) <= (top ? 12 : mouse ? 7 : 10) ? i : -1};
     };
-    const move = e => { const n = near(e); show(n.X, n.Y, n.i); svg.style.cursor = n.i >= 0 ? 'pointer' : ''; return n; };
-    svg.onfocus = () => { if (fl.hidden && svg.matches(':focus-visible')) show(0, 60, act); };
+    const move = e => { const n = near(e); show(n.X, n.i); svg.style.cursor = n.i >= 0 ? 'pointer' : ''; return n; };
+    svg.onfocus = () => { if (fl.hidden && svg.matches(':focus-visible')) show(0, act); };
     svg.onpointermove = move;
     svg.onpointerdown = e => { const was = fl.hidden ? -1 : tapped; touch = e.pointerType !== 'mouse'; tapped = move(e).i; again = touch && was >= 0 && was === tapped; };
     svg.onpointerleave = e => { if (!touch && e.pointerType === 'mouse') hide(); }; svg.onpointercancel = hide; svg.onblur = hide;
@@ -378,7 +396,7 @@ function chart(el, o) {
     svg.onclick = e => { const n = near(e); if (n.i < 0) return; if (!touch || again) { hide(); jump(ev[n.i].id); } else fl.classList.add('tap'); };
     fl.onmousedown = e => e.preventDefault();
     fl.onclick = () => { const id = ev[act].id; hide(); jump(id); };
-    svg.onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); act = Math.min(ev.length - 1, Math.max(0, act + (fl.hidden ? 0 : d))); show(0, 60, act); } else if (e.key === 'Enter') { e.preventDefault(); const id = ev[act].id; jump(id); $(`#${CSS.escape(id)} button.mr`)?.focus({preventScroll: true}); } else if (e.key === 'Escape' && !fl.hidden && (svg.matches(':focus-visible') || document.documentElement.classList.contains('kb'))) { hide(); e.stopPropagation(); } };
+    svg.onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); act = Math.min(ev.length - 1, Math.max(0, act + (fl.hidden ? 0 : d))); show(0, act); } else if (e.key === 'Enter') { e.preventDefault(); const id = ev[act].id; jump(id); $(`#${CSS.escape(id)} button.mr`)?.focus({preventScroll: true}); } else if (e.key === 'Escape' && !fl.hidden && (svg.matches(':focus-visible') || document.documentElement.classList.contains('kb'))) { hide(); e.stopPropagation(); } };
   }
   document.addEventListener('pointerdown', e => { if (!pw.contains(e.target)) hide(); });
   draw(); document.fonts?.ready.then(draw);
