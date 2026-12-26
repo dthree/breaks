@@ -82,18 +82,71 @@ h1{font-size:22px;line-height:28px;font-weight:650;letter-spacing:-.015em;text-w
    icon, date, tag, text. --x is where the text starts, measured from the inside edge. Space comes in three sizes: --sm, --md, --lg. */
 h3{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 .owl{margin-top:var(--lg);container:owl/inline-size}.owl>h2{font-size:21px;line-height:28px;font-weight:650;letter-spacing:-.015em;text-wrap:balance}.chart+h2{margin-top:var(--lg)}
-/* Under the question: each break in order, and what caused it. Pointing at one lights it up on the graph and in the timeline. */
-.steps{list-style:none;margin:var(--md) 0 0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:26px}.steps li{position:relative;display:flex;min-width:0}
-.steps li+li:before{content:"";position:absolute;left:-18px;top:50%;width:7px;height:7px;margin-top:-4px;border:solid var(--t3);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
-.steps a{flex:1;min-width:0;padding:10px 12px 12px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line2)}.steps a:hover,.steps a:focus-visible{background:color-mix(in oklab,var(--brk) 10%,var(--bg));box-shadow:inset 0 0 0 1px var(--brk)}
-.steps b{display:flex;align-items:center;gap:7px;color:var(--brk2);font-size:14px;line-height:20px;font-weight:620}.steps .ic{flex:none;stroke:var(--brk2)}
-.steps span{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.steps .mix{margin-top:10px;display:grid;gap:1px}.mix div{display:grid;grid-template-columns:80px repeat(5,minmax(0,16px));gap:2px;align-items:center}.mix u{text-decoration:none;font-size:12.5px;line-height:18px;color:var(--t2)}.mix s{height:4px;background:var(--s2)}.mix s.on{background:var(--t2)}.mix u+s{border-radius:2px 0 0 2px}.mix s:last-child{border-radius:0 2px 2px 0}
-.steps em{font-style:normal;font-size:13px;line-height:21px;color:var(--t2);margin-right:2px}.steps i{max-width:100%;overflow-wrap:anywhere;text-wrap:balance;padding:0 8px;border-radius:6px;background:var(--s2);font-style:normal;font-size:13px;line-height:21px;font-weight:550}
+/* A break is one link. Keep the event and its explanation together. Let the
+   space above the estimates absorb differences in copy length. */
+.steps {
+  --per-row:2; --meter-gap:14px; --gutter:22px;
+  list-style:none;margin:var(--md) 0 0;padding:0;
+  display:grid;gap:var(--sm) var(--gutter);grid-template-columns:minmax(0,1fr);
+}
+.steps:has(.mix div:nth-child(3)):not(:has(.mix div:nth-child(4):last-child)){--per-row:3}
+.steps li{container:step/inline-size;display:grid;position:relative;min-width:0;grid-template-columns:minmax(0,1fr)}
+.steps a{
+  display:flex;flex-direction:column;min-width:0;padding:14px 14px 15px 35px;
+  border-radius:10px;background:color-mix(in oklab,var(--s1) 65%,var(--bg));
+  box-shadow:inset 0 0 0 1px var(--line);overflow-wrap:anywhere;
+}
+.steps a:hover,.steps a:focus-visible{
+  background:color-mix(in oklab,var(--brk) 10%,var(--bg));box-shadow:inset 0 0 0 1px var(--brk);
+}
+.steps b{position:relative;font-size:15px;line-height:20px;font-weight:650;text-wrap:balance}
+.steps .ic{position:absolute;top:3px;left:-21px;stroke:var(--brk2)}
+.steps span{margin-top:5px;text-wrap:pretty;color:color-mix(in srgb,var(--t1) 55%,var(--t2))}
+.steps span:empty{display:none}
+
+/* Keep one scale across all cards. Two columns for four estimates,
+   three for three or five. Wrap before the longest label stops fitting. */
+.steps .mix{
+  display:grid;gap:var(--sm) var(--meter-gap);min-width:0;margin-top:auto;
+  padding-top:12px;font-size:12.5px;
+  grid-template-columns:repeat(auto-fill,minmax(max(5.7em,(100% + var(--meter-gap))/var(--per-row) - var(--meter-gap)),1fr));
+}
+.steps .mix div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 2px}
+.steps .mix u{grid-column:1/-1;text-decoration:none;color:var(--t2);font-weight:500;line-height:18px}
+.steps .mix s{height:5px;border-radius:1.5px;background:color-mix(in srgb,var(--t1) 16%,var(--bg))}
+.steps .mix s.on{background:color-mix(in srgb,var(--t2) 88%,var(--t1))}
+@media (forced-colors:active){
+  .steps a{outline:1px solid LinkText}
+  .steps .mix s{forced-color-adjust:none;border:1px solid CanvasText;background:Canvas}
+  .steps .mix s.on{background:CanvasText}
+}
+/* Narrower panels still fit three estimates. A full-width row puts
+   the meters beside the explanation and shares that column down the list. */
+@container owl (width < 300px) or (860px <= width < 944px){
+  .steps{--gutter:16px;--meter-gap:var(--sm)}
+  .steps a{padding-inline:33px 12px}
+}
+@container step (width >= 520px){
+  .steps a:has(.mix){display:grid;grid-template-columns:minmax(0,1fr) min(38%,300px);column-gap:24px}
+  .steps .mix{grid-area:1/2/3;align-self:center;margin:0;padding:0}
+}
+@container owl (width >= 860px){
+  .steps{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .steps li+li:before{
+    content:"";position:absolute;left:calc(var(--gutter)/-2 - 5px);top:50%;width:6px;height:6px;
+    margin-top:-3px;border:solid var(--t3);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);opacity:.85;
+  }
+  /* The first meter stays aligned even when the next card needs two rows. */
+  .steps:has(.mix div:nth-child(4)) .mix{grid-template-rows:repeat(2,1fr)}
+  .steps:has(li:nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .steps:has(li:nth-child(5)) li+li:before{display:none}
+  /* With four adjacent cards only two meters fit across. */
+  @container step (width < 260px){
+    .steps:has(.mix div:nth-child(3)) .mix{grid-template-rows:repeat(2,1fr)}
+    .steps:has(.mix div:nth-child(5)) .mix{grid-template-rows:repeat(3,1fr)}
+  }
+}
 .m.lit>h3>.mr{background:var(--s1)}.m.gold.lit{box-shadow:inset 0 0 0 1px var(--brk)}
-/* One under the other: the names share a column and so do the causes. On a phone the causes go under the name, starting where it starts. */
-@container owl (min-width:761px){.steps:has(li:nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}.steps:has(li:nth-child(5)) li+li:before{display:none}}
-@container owl (max-width:760px){.steps{grid-auto-flow:row;grid-template-columns:max-content minmax(0,1fr);gap:8px 0}.steps li+li:before{display:none}.steps li,.steps a{display:grid;grid-column:1/-1;grid-template-columns:subgrid}.steps a{align-items:center;padding:9px 12px}.steps span{margin:0 0 0 20px}.steps .mix{grid-column:2;margin:4px 0 0 20px}}
-@container owl (max-width:560px){.steps{grid-template-columns:minmax(0,1fr)}.steps a{row-gap:6px}.steps span{margin-left:21px}.steps .mix{grid-column:1;margin:0 0 0 21px}}
 /* The rows reach past the column by their own padding, so the icons sit on the same left edge as the question, the graph and the intro. */
 .tm{list-style:none;margin:var(--md) calc(-1*var(--pad)) 0;padding:0}.m{position:relative;scroll-margin-top:68px;border-radius:12px;overflow-anchor:none}
 .owl{--pad:16px;--cols:22px 64px 98px minmax(0,1fr);--x:220px}
@@ -194,62 +247,3 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .fig .mb{max-width:var(--native,100%)}
 /* Preserve the whole image on the author's chosen backdrop when requested. */
 .fr.contain img{object-fit:contain}
-
-/* Break comparison. Share the title, causes and estimates rows between neighbors.
-   Keep the same five-segment scale even when a neighbor has fewer estimates. */
-.steps{--per-row:2;--meter-gap:14px;gap:var(--sm) 22px}
-.steps:has(.mix div:nth-child(3)):not(:has(.mix div:nth-child(4):last-child)){--per-row:3}
-.steps li+li:before{left:-16px;width:6px;height:6px;margin-top:-3px;opacity:.85}
-.steps a{
-  padding:12px 14px 14px;
-  background:color-mix(in oklab,var(--s1) 65%,var(--bg));
-  box-shadow:inset 0 0 0 1px var(--line);
-}
-.steps b{font-weight:650;align-items:flex-start;text-wrap:balance;overflow-wrap:anywhere}
-.steps .ic{margin-top:3px}
-.steps span{position:relative;align-self:start;gap:4px 5px;margin:0;padding-left:2.6em;font-size:12.5px}
-.steps span:empty{display:none}
-.steps em{position:absolute;left:0;top:0;font-size:inherit;line-height:20px}
-.steps i{padding:0 7px;font-size:inherit;line-height:20px;font-weight:530;border-radius:5px}
-
-/* Labels sit directly over the bars. Wrap whole meters once "Connections" no longer fits. */
-.steps .mix{
-  display:grid;gap:var(--sm) var(--meter-gap);min-width:0;margin:2px 0 0;
-  align-self:start;font-size:12.5px;
-  grid-template-columns:repeat(auto-fill,minmax(max(5.7em,(100% + var(--meter-gap))/var(--per-row) - var(--meter-gap)),1fr));
-}
-.steps .mix div{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 2px}
-.steps .mix u{grid-column:1/-1;font-size:inherit;font-weight:500;overflow-wrap:anywhere}
-.steps .mix s{height:5px;border-radius:1.5px;background:color-mix(in srgb,var(--t1) 16%,var(--bg))}
-.steps .mix s.on{background:color-mix(in srgb,var(--t2) 88%,var(--t1))}
-@media (forced-colors:active){
-  .steps a{outline:1px solid LinkText}
-  .steps .mix s{forced-color-adjust:none;border:1px solid CanvasText;background:Canvas}
-  .steps .mix s.on{background:CanvasText}
-}
-@container owl (width > 760px){
-  .steps{grid-template-rows:auto auto auto}
-  .steps:has(li:nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
-  .steps:has(li:nth-child(5)) li+li:before{display:none}
-  .steps li,.steps a{display:grid;grid-row:span 3;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid}
-  .steps b{align-self:start}
-  .steps .mix{grid-row:3}
-  .steps li:only-child a:has(.mix){grid-template-columns:minmax(0,1fr) 40%;column-gap:var(--md);grid-template-rows:auto auto}
-  .steps li:only-child .mix{grid-area:1/2/3;align-self:center;margin:0}
-}
-@container owl (760px < width <= 900px){
-  .steps{column-gap:16px;--meter-gap:var(--sm)}
-  .steps li+li:before{left:-13px}
-  .steps a{padding-inline:11px}
-}
-@container owl (max-width:760px){
-  .steps{grid-template-columns:minmax(0,1fr);gap:var(--sm)}
-  .steps a{row-gap:var(--sm)}
-  .steps .mix{grid-column:1}
-}
-/* One wide card per row. Keep the sequence compact with the meters to the right. */
-@container owl (min-width:480px) and (max-width:760px){
-  .steps a:has(.mix){grid-template-columns:minmax(0,1fr) 45%;column-gap:var(--md)}
-  .steps b{align-self:end}
-  .steps .mix{grid-area:1/2/3;align-self:center;margin:0}
-}
