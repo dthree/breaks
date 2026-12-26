@@ -5,21 +5,24 @@
 ## Site
 
 - [All stories](https://breaks.dthree.me/): Filter by the kind of break and the advantage it gave someone.
+- [How we checked this](https://breaks.dthree.me/methods/): How we choose stories, check evidence and handle corrections.
+- [Updates](https://breaks.dthree.me/updates/): Dated reviews and changes to the stories.
+- [RSS feed](https://breaks.dthree.me/feed.xml): Follow the updates in a feed reader.
 
 ## Stories
 
 - [Cursor](https://breaks.dthree.me/cursor/): How did four friends from MIT build a coding startup that SpaceX valued at $60 billion?
 - [Designjoy](https://breaks.dthree.me/designjoy/): How did a designer’s weekend project reach a reported $5 million in sales over eight years?
-- [Fluidstack](https://breaks.dthree.me/fluidstack/): How did a startup go from renting out idle home PCs to helping build data centers for Anthropic’s $50 billion US plan?
+- [Fluidstack](https://breaks.dthree.me/fluidstack/): How did Fluidstack go from renting out idle PCs to helping build data centers for Anthropic’s $50 billion US plan?
 - [General Intuition](https://breaks.dthree.me/general-intuition/): How did an app for sharing video game clips lead to an AI lab valued at $6.2 billion?
 - [Humane](https://breaks.dthree.me/humane/): How did Humane raise $230 million from 2020 to 2023, before the Ai Pin went on sale?
-- [Listen Labs](https://breaks.dthree.me/listen-labs/): How did a startup that uses AI to interview customers sell for about $1.9 billion?
+- [Listen Labs](https://breaks.dthree.me/listen-labs/): How did an AI market research startup sell to Salesforce for about $1.9 billion?
 - [Pieter Levels](https://breaks.dthree.me/pieter-levels/): How did Pieter Levels go from a list of cheap cities to eight revenue sources totaling a reported $200,000 a month?
-- [PostHog](https://breaks.dthree.me/posthog/): How did PostHog, an analytics company, reach $100 million in annual recurring revenue while reporting that over half a million teams paid nothing?
-- [shadcn/ui](https://breaks.dthree.me/shadcn-ui/): How did one developer’s free buttons become the default in two AI app builders?
+- [PostHog](https://breaks.dthree.me/posthog/): How did PostHog go from a free click tracker to $100 million in annual recurring revenue?
+- [shadcn/ui](https://breaks.dthree.me/shadcn-ui/): How did one developer’s side project become the default design kit for two AI app builders?
 - [Snaptic](https://breaks.dthree.me/snaptic/): How did a game about a forgotten Wi-Fi password draw nearly $430,000 in Kickstarter pledges?
 - [Substrate](https://breaks.dthree.me/substrate/): How did the founder of a failed sleep tracker company raise over $100 million to make computer chips?
 - [Thinking Machines Lab](https://breaks.dthree.me/thinking-machines/): How did Mira Murati’s AI lab raise $2 billion before announcing its first product?
-- [Tibo](https://breaks.dthree.me/tibo/): How did an OpenAI manager get more followers on X than the company’s president?
+- [Tibo](https://breaks.dthree.me/tibo/): How did an OpenAI manager go from zero to 1.28 million followers on X?
 - [TypeSafe AI](https://breaks.dthree.me/typesafe-jev/): How did TypeSafe AI go from launching its first model to announcing a $7.5 billion valuation in 24 days?
 - [Wordle](https://breaks.dthree.me/wordle/): How did Wordle go from 90 daily players to 19.4 million in three months?

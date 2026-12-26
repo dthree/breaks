@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://breaks.dthree.me/</loc></url>
+  <url><loc>https://breaks.dthree.me/methods/</loc></url>
+  <url><loc>https://breaks.dthree.me/updates/</loc></url>
   <url><loc>https://breaks.dthree.me/cursor/</loc></url>
   <url><loc>https://breaks.dthree.me/designjoy/</loc></url>
   <url><loc>https://breaks.dthree.me/fluidstack/</loc></url>

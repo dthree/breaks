@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+  <title>Unfair Advantages · Updates</title>
+  <link>https://breaks.dthree.me/updates/</link>
+  <description>Each date marks the latest substantial review of a story. Here’s what we checked, added or corrected.</description>
+  <language>en</language>
+  <atom:link href="https://breaks.dthree.me/feed.xml" rel="self" type="application/rss+xml"/>
+  <item>
+    <title>Cursor</title>
+    <link>https://breaks.dthree.me/cursor/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#cursor-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Added NVIDIA’s account of paying for Cursor and clarified what the two SpaceX figures measure.</description>
+  </item>
+  <item>
+    <title>Designjoy</title>
+    <link>https://breaks.dthree.me/designjoy/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#designjoy-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Checked the timing of a buyer’s reply, compared two price lists and clarified the evidence for referral payments.</description>
+  </item>
+  <item>
+    <title>Fluidstack</title>
+    <link>https://breaks.dthree.me/fluidstack/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#fluidstack-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Rechecked lease financing and two earlier corrections. Fluidstack bought computers before 2024. The 500 megawatts approved in New York were for the whole site. Fluidstack had 210 megawatts in service there by December 16, 2026.</description>
+  </item>
+  <item>
+    <title>General Intuition</title>
+    <link>https://breaks.dthree.me/general-intuition/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#general-intuition-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>An earlier version placed three researchers’ arrivals in April 2025. Only Adam Jelley’s start is dated to that month. We also compared Medal’s recorder with the public videos used to train NitroGen.</description>
+  </item>
+  <item>
+    <title>Humane</title>
+    <link>https://breaks.dthree.me/humane/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#humane-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Clarified Valia’s claim to be the first firm to invest. Checked which investors returned, which one recalled seeing a demo and what Humane told buyers.</description>
+  </item>
+  <item>
+    <title>Listen Labs</title>
+    <link>https://breaks.dthree.me/listen-labs/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#listen-labs-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>We moved the Austin marker from the $10,000 prize to the chance to pitch buyers. The 2025 marker now dates rising demand. The first contract dates are unknown. We checked Salesforce’s reasons for buying Listen against its December earnings call.</description>
+  </item>
+  <item>
+    <title>Pieter Levels</title>
+    <link>https://breaks.dthree.me/pieter-levels/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#pieter-levels-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Found an earlier Nomad List post and checked when Levels proposed remote jobs. May 2019 sales use calendar months. Photo AI’s one-day pace is separate from monthly readings. The reported total covers eight sources.</description>
+  </item>
+  <item>
+    <title>PostHog</title>
+    <link>https://breaks.dthree.me/posthog/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#posthog-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Distinguished the target of five references from the November count, checked both Hacker News rankings and traced the shift to hosted tools.</description>
+  </item>
+  <item>
+    <title>shadcn/ui</title>
+    <link>https://breaks.dthree.me/shadcn-ui/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#shadcn-ui-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Compared two Lovable starter projects file by file and confirmed that Vercel&apos;s work with shadcn began before the job announcement.</description>
+  </item>
+  <item>
+    <title>Snaptic</title>
+    <link>https://breaks.dthree.me/snaptic/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#snaptic-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>We compared three rewards in the November 5 archive and verified the demo date. Earlier edits separated the upload and campaign opening from later results and dated each pledge series.</description>
+  </item>
+  <item>
+    <title>Substrate</title>
+    <link>https://breaks.dthree.me/substrate/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#substrate-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Checked which funds backed Substrate before its first clear prints and explained how the chart counts James Proud’s earlier funding.</description>
+  </item>
+  <item>
+    <title>Thinking Machines Lab</title>
+    <link>https://breaks.dthree.me/thinking-machines/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#thinking-machines-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Compared the six founders with OpenAI&apos;s ChatGPT credits and traced four departures. Removed an earlier label that implied Murati&apos;s title drove ChatGPT adoption.</description>
+  </item>
+  <item>
+    <title>Tibo</title>
+    <link>https://breaks.dthree.me/tibo/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#tibo-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Traced growth after July and clarified eligibility for September&apos;s refill. Corrected the December 14 chart to use the 23:47 UTC count. The 04:58 count marks the second code offer.</description>
+  </item>
+  <item>
+    <title>TypeSafe AI</title>
+    <link>https://breaks.dthree.me/typesafe-jev/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#typesafe-jev-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Added Almeida’s account of the funding talks, explained the limits of the X sample and clarified which teams Vercel counted. Corrected the chart to date 40 million views to October 10 and leave gaps between monthly shares.</description>
+  </item>
+  <item>
+    <title>Wordle</title>
+    <link>https://breaks.dthree.me/wordle/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#wordle-2026-12-26</guid>
+    <dc:date>2026-12-26</dc:date>
+    <description>Clarified growth around the share button announcement. December 11 to 15 had the larger percentage rise in daily play. December 16 to 20 added more players.</description>
+  </item>
+</channel>
+</rss>

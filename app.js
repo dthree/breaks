@@ -2,52 +2,185 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const json = id => { const e = document.getElementById(id); return e && JSON.parse(e.textContent); };
 const home = document.body.classList.contains('is-home');
 
-/* ---------- filters ---------- */
+/* ---------- search ---------- */
+// Keep offsets into the original text so excerpts and destinations show the
+// author's punctuation, even for a straight-quote query. HN is a whole word.
+const fold = s => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s/g, ' ');
+const nameKey = s => fold(s).replace(/[^\p{L}\p{N}]/gu, '');
+function searchFor(text) {
+  const phrase = fold(text.trim().replace(/\s+/g, ' '));
+  const parts = [...new Set(phrase.replace(/\bhacker news\b/g, 'hn').split(' '))];
+  const locate = (line, part) => {
+    if (part === 'hn') {
+      const m = /\b(hacker news|hn)\b/.exec(line);
+      return m && [m.index, m[0].length];
+    }
+    const i = line.indexOf(part);
+    return i < 0 ? null : [i, part.length];
+  };
+  // Prefer a phrase in one passage. For "PostHog pricing", match the name
+  // separately and show the line containing "pricing".
+  function best(rows, name = '') {
+    const words = parts.filter(w => !locate(name, w));
+    const terms = words.length ? words : parts;
+    let found;
+    for (const [target, line, lower = fold(line)] of rows) {
+      const exact = locate(lower, phrase);
+      if (exact) return {target, line, span: exact};
+      if (parts.length === 1 && parts[0] === phrase) continue;
+      const spans = terms.map(part => locate(lower, part)).filter(Boolean);
+      if (spans.length > (found?.score || 0)) found = {target, line, span: spans[0], score: spans.length};
+    }
+    return found;
+  }
+  const key = nameKey(phrase);
+  function story(p) {
+    const rank = key && key === nameKey(p.n) ? 2 : key && p.aliases.some(a => nameKey(a) === key) ? 1 : 0;
+    if (!rank && !parts.every(w => locate(p.searchable, w))) return null;
+    if (rank === 2 || parts.every(w => locate(fold(p.n), w))) return {rank};
+    return {rank, hit: best(p.rows, fold(p.n))};
+  }
+  return {story, best};
+}
+const sentences = typeof Intl.Segmenter === 'function' && new Intl.Segmenter('en', {granularity: 'sentence'});
+function excerpt(node, hit) {
+  node.hidden = !hit;
+  node.replaceChildren();
+  if (!hit) return;
+  const {line, span: [i, size]} = hit, end = i + size;
+  // Prefer the complete sentence. For a long sentence or several matched
+  // sentences, cut at word boundaries while keeping the actual match.
+  const sentence = sentences && sentences.segment(line).containing(i);
+  const whole = sentence && sentence.segment.length <= 200 && sentence.index + sentence.segment.length >= end;
+  const a = i < 66 ? 0 : line.indexOf(' ', i - 60) + 1;
+  const b = end + 90 < line.length ? line.lastIndexOf(' ', end + 90) : line.length;
+  const start = a > 0 && a <= i ? a : Math.max(0, i - 60), stop = b >= end ? b : Math.min(line.length, end + 90);
+  const mark = document.createElement('mark');
+  mark.textContent = line.slice(i, end);
+  if (whole) node.append(line.slice(sentence.index, i), mark, line.slice(end, sentence.index + sentence.segment.length).trimEnd());
+  else node.append((start ? '…' : '') + line.slice(start, i), mark, line.slice(end, stop) + (stop < line.length ? '…' : ''));
+}
+
+/* ---------- filters and return navigation ---------- */
 const side = $('.side'), sc = $('.side-s'), boxes = $$('.t input');
+const q = $('.search input'), top_ = $('.top'), filters = $('[data-open-filters]'), mobileSearch = $('[data-search]');
 const fade = () => { sc.style.setProperty('--a', Math.min(24, sc.scrollTop) + 'px'); sc.style.setProperty('--b', Math.max(0, Math.min(36, sc.scrollHeight - sc.clientHeight - sc.scrollTop)) + 'px'); };
 sc.addEventListener('scroll', fade, {passive: true}); addEventListener('resize', fade);
-const store = {get: () => { try { return JSON.parse(sessionStorage.ua || '{}'); } catch { return {}; } }, set: v => { try { sessionStorage.ua = JSON.stringify({...store.get(), ...v}); } catch {} }};
-$$('.side .g').forEach(g => {
+const store = {get: () => { try { return JSON.parse(sessionStorage.ua || '{}') || {}; } catch { return {}; } }, set: v => { try { sessionStorage.ua = JSON.stringify({...store.get(), ...v}); } catch {} }};
+const picked = () => boxes.filter(b => b.checked).map(b => b.value);
+const selectTags = tags => boxes.forEach(b => b.checked = tags.includes(b.value));
+const listURL = (tags, text, sort) => {
+  const u = new URLSearchParams();
+  if (tags.length) u.set('t', tags.join(','));
+  if (text.trim()) u.set('q', text.trim());
+  if (sort === 'az') u.set('sort', sort);
+  return u.size ? '/?' + u.toString().replaceAll('%2C', ',') : '/';
+};
+// Reconstruct a local URL from known fields only. Result links also carry
+// their own context for new tabs, reloads and browsers without storage.
+const params = new URLSearchParams(location.search);
+const previous = ['t', 'q', 'sort'].some(k => params.has(k)) ? params : new URLSearchParams(String(store.get().list || '/').slice(1));
+const query = () => listURL(picked(), q.value, home ? $('#sort').value : previous.get('sort'));
+const groups = $$('.side .g');
+function syncFilters() {
+  for (const g of groups) {
+    const on = !!$('input:checked', g);
+    g.toggleAttribute('data-picked', on);
+    $('.rs', g).hidden = !on;
+    if (on) { g.setAttribute('data-open', ''); $('.gt', g).setAttribute('aria-expanded', 'true'); }
+  }
+  const n = picked().length;
+  $('span', filters).textContent = n ? 'Filters (' + n + ')' : 'Filters';
+  fade();
+}
+let changed = syncFilters;
+for (const g of groups) {
   const b = $('.gt', g), saved = store.get().open?.[g.dataset.g];
   const set = o => { g.toggleAttribute('data-open', o); b.setAttribute('aria-expanded', o); };
   if (saved != null) set(saved);
   b.onclick = () => { const o = !g.hasAttribute('data-open'); set(o); store.set({open: {...store.get().open, [g.dataset.g]: o}}); fade(); };
-  const m = $('.more', g); if (m) m.onclick = () => { const a = g.toggleAttribute('data-all'); m.textContent = a ? 'Show fewer' : `Show all ${m.dataset.n}`; fade(); };
-  $('.rs', g).onclick = () => { $$('input', g).forEach(i => i.checked = false); changed(); };
-});
-const picked = () => boxes.filter(b => b.checked).map(b => b.value);
-const openSheet = o => { document.documentElement.classList.toggle('filtering', o); document.body.classList.toggle('filtering', o); fade(); };
-$('[data-open-filters]').onclick = () => openSheet(true);
-$$('[data-close]').forEach(b => b.onclick = () => { openSheet(false); if (!home && b.dataset.show != null && picked().length) go(); });
-$$('[data-clear]').forEach(b => b.onclick = () => { boxes.forEach(i => i.checked = false); if (q) { q.value = ''; } changed(); });
-const q = $('.search input'), top_ = $('.top');
-$('[data-search]').onclick = () => { top_.classList.add('find'); q.focus(); };
-q.onblur = () => setTimeout(() => top_.classList.remove('find'), 120);
-addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); if (innerWidth < 900) top_.classList.add('find'); q.focus(); } if (e.key === 'Escape') escape(e); });
-// Escape closes whatever is open. With nothing open on a subject's page, it goes back to the list as it was left.
-const escape = e => {
-  if ($('dialog[open]')) return;
-  if (document.body.classList.contains('filtering')) return openSheet(false);
-  if (document.activeElement === q) return q.blur();
-  if (home || e.repeat) return;
-  const from = document.referrer && new URL(document.referrer);
-  if (from && from.origin === location.origin && from.pathname === '/' && history.length > 1) history.back(); else location.href = store.get().list || '/';
-};
-const query = () => { const u = new URLSearchParams(), t = picked(); if (t.length) u.set('t', t.join(',')); if (q.value.trim()) u.set('q', q.value.trim()); const s = $('#sort')?.value; if (s) u.set('sort', s); const x = u.toString().replaceAll('%2C', ','); return x ? '/?' + x : '/'; };
-const go = () => location.href = query();
-let changed = () => { if (innerWidth >= 900) go(); };
+  const m = $('.more', g);
+  if (m) m.onclick = () => { const a = g.toggleAttribute('data-all'); m.textContent = a ? 'Show fewer' : 'Show all ' + m.dataset.n; fade(); };
+  $('.rs', g).onclick = () => { $$('input', g).forEach(i => i.checked = false); changed(); b.focus(); };
+}
 boxes.forEach(b => b.onchange = () => changed());
+$$('[data-clear]').forEach(b => b.onclick = () => { selectTags([]); q.value = ''; changed(); if (b.hidden) $('#sort').focus(); });
+
+const narrow = matchMedia('(max-width:899px)');
+let sheet;
+function openSheet(open, apply = false) {
+  if (open === !!sheet) return;
+  document.documentElement.classList.toggle('filtering', open);
+  document.body.classList.toggle('filtering', open);
+  filters.setAttribute('aria-expanded', open);
+  top_.inert = $('.main').inert = open;
+  if (open) {
+    sheet = {tags: picked(), text: q.value};
+    side.setAttribute('role', 'dialog');
+    side.setAttribute('aria-modal', 'true');
+    $('[data-close]', side).focus({preventScroll: true});
+    fade();
+  } else {
+    side.removeAttribute('role');
+    side.removeAttribute('aria-modal');
+    if (!home && !apply) { selectTags(sheet.tags); q.value = sheet.text; syncFilters(); }
+    sheet = null;
+    if (filters.getClientRects().length) filters.focus({preventScroll: true});
+    if (apply && !home) location.href = query();
+    else if (apply) scrollTo(0, 0);
+  }
+}
+filters.setAttribute('aria-controls', side.id);
+filters.setAttribute('aria-expanded', 'false');
+filters.onclick = () => openSheet(true);
+document.addEventListener('click', e => {
+  if (sheet && !side.contains(e.target) && !filters.contains(e.target)) openSheet(false);
+});
+$$('[data-close]', side).forEach(b => b.onclick = () => openSheet(false, b.hasAttribute('data-show')));
+narrow.addEventListener('change', () => { if (sheet && home && !narrow.matches) openSheet(false); });
+const startSearch = () => { top_.classList.add('find'); q.focus(); q.select(); };
+mobileSearch.onclick = startSearch;
+q.setAttribute('aria-keyshortcuts', '/');
+q.onblur = () => top_.classList.remove('find');
+addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.isComposing || $('dialog[open]')) return;
+  if (sheet) {
+    if (e.key === 'Escape') { e.preventDefault(); openSheet(false); }
+    if (e.key === 'Tab') {
+      const tabs = $$('button:not(:disabled),input:not(:disabled)', side).filter(b => b.getClientRects().length);
+      const first = tabs[0], last = tabs.at(-1);
+      if (document.activeElement === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    }
+    return;
+  }
+  if (e.target.isContentEditable || e.target !== q && e.target.matches?.('input,textarea')) return;
+  if (e.key === '/' && e.target !== q && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); startSearch(); }
+  if (e.key !== 'Escape' || e.repeat || e.target.matches?.('select')) return;
+  if (document.activeElement === q) {
+    e.preventDefault(); q.blur();
+    if (narrow.matches) mobileSearch.focus();
+  } else if (!home) {
+    const back = $('[data-all-stories]').href;
+    if (document.referrer === back && history.length > 1) history.back();
+    else location.href = back;
+  }
+});
 
 if (home) {
   const homeTitle = document.title, brand = $('.brand').textContent.trim();
   const heading = $('#lt'), deck = $('#li'), opening = {h: heading.textContent, p: deck.textContent};
   const ix = json('ix'), grid = $('#grid'), cards = Object.fromEntries($$('.card', grid).map(c => [c.dataset.slug, c])), sort = $('#sort'), T = ix.tags;
-  const searchText = text => text.toLowerCase().replace(/[‘’]/g, "'");
-  for (const p of ix.pages) p.x = searchText(p.x);
+  deck.setAttribute('aria-live', 'polite');
+  q.setAttribute('aria-controls', 'grid');
+  for (const p of ix.pages) {
+    p.aliases ??= [];
+    p.rows = (p.rows || []).map(([id, line]) => [id, line, fold(line)]);
+    p.searchable = [fold(p.x), ...p.aliases.map(fold), ...p.rows.map(r => r[2])].join('\n');
+  }
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
   const low = s => s[0].toLowerCase() + s.slice(1), up = s => s[0].toUpperCase() + s.slice(1);
   const words = (t, term, n) => {
-    if (term) return {h: `Results for “${term}”`, p: `${n} ${n === 1 ? 'person or company' : 'people and companies'}.`};
+    if (term) return {h: `Results for “${term}”`, p: `${n} ${n === 1 ? 'story' : 'stories'}.`};
     if (!t.length) return opening;
     const types = t.filter(x => T[x].g === 'type'), rest = t.filter(x => T[x].g !== 'type');
     const who = types.length ? T[types[0]].plural + (types.length > 1 ? ' who are also ' + list(types.slice(1).map(x => T[x].plural)) : '') : 'people and companies';
@@ -57,7 +190,7 @@ if (home) {
       return {h: up(who) + ' matching ' + list(rest.map(x => '“' + T[x].n + '”'))};
     }
     const h = rest.length ? up(who) + ' that ' + list(rest.map(x => T[x].did)) : up('unfair advantages for ' + who);
-    return {h: t.length > 4 ? `${n} ${n === 1 ? 'person or company' : 'people and companies'}` : h};
+    return {h: t.length > 4 ? `${n} ${n === 1 ? 'story' : 'stories'}` : h};
   };
   const intro = (t, hits) => {
     if (hits.length < 4) return `${hits.length} of ${ix.pages.length} here.`;
@@ -66,31 +199,79 @@ if (home) {
     const one = t.length === 1 && T[t[0]].means ? T[t[0]].means + ' ' : '';
     return one + (top.length ? `Of these ${hits.length}, ${list(top.map(([k, n]) => `${n} ${T[k].did}`))}.` : one ? '' : `${hits.length} of ${ix.pages.length} here.`);
   };
+
   const render = () => {
-    const t = picked(), term = searchText(q.value.trim()), terms = term.split(/\s+/), s = sort.value;
-    const hits = ix.pages.filter(p => t.every(x => p.t.includes(x)) && terms.every(w => p.x.includes(w)));
-    const show = new Set(hits.map(p => p.s));
-    [...ix.pages].sort((a, b) => s === 'az' ? a.n.localeCompare(b.n) : a.i - b.i).forEach(p => {
-      const c = cards[p.s]; c.hidden = !show.has(p.s); grid.append(c);
-    });
+    const t = picked(), term = q.value.trim(), search = term && searchFor(term), url = query();
+    const hits = [];
+    for (const p of ix.pages) {
+      const match = t.every(x => p.t.includes(x)) && (search ? search.story(p) : {rank: 0});
+      const c = cards[p.s];
+      c.hidden = !match;
+      if (!match) continue;
+      const {rank, hit} = match;
+      p.rank = rank;
+      hits.push(p);
+      const snippet = $('.match', c);
+      if (snippet) {
+        excerpt(snippet, hit);
+        for (const line of $$('.cs,.ca', c)) line.hidden = !!hit;
+      }
+      c.setAttribute('href', '/' + p.s + url + (hit ? '#' + encodeURIComponent(hit.target) : ''));
+    }
+    hits.sort((a, b) => b.rank - a.rank || (sort.value === 'az' ? a.n.localeCompare(b.n) : a.i - b.i));
+    for (const p of hits) grid.append(cards[p.s]);
     boxes.forEach(b => { const n = hits.filter(p => p.t.includes(b.value)).length, l = b.closest('.t'); $('em', l).textContent = n; l.classList.toggle('off', !n && !b.checked); b.disabled = !n && !b.checked; });
-    $$('.side .g').forEach(g => { const on = !!$('input:checked', g); g.toggleAttribute('data-picked', on); $('.rs', g).hidden = !on; if (on) g.setAttribute('data-open', ''); });
-    const w = words(t, q.value.trim(), hits.length), text = w.p ?? intro(t, hits);
+    const w = words(t, term, hits.length), text = w.p ?? intro(t, hits);
     $('.lh').classList.toggle('opening', w === opening);
     if (heading.textContent !== w.h) heading.textContent = w.h;
     if (deck.textContent !== text) deck.textContent = text;
-    document.title = w === opening ? homeTitle : `${w.h} | ${brand}`;
+    document.title = w === opening ? homeTitle : w.h + ' | ' + brand;
     $$('[data-clear]').forEach(b => b.hidden = b.classList.contains('txt') && !t.length && !term);
-    $('#none').hidden = hits.length > 0; $('#none').textContent = term ? `Nothing found for “${q.value.trim()}”.` : '';
-    $('[data-show]').textContent = `Show ${hits.length}`; $('.fb span').textContent = t.length ? `Filter (${t.length})` : 'Filter'; fade(); store.set({list: query()});
+    $('#none').hidden = hits.length > 0;
+    $('#none').textContent = t.length ? 'No stories match. Try removing a filter.' : 'No stories found. Try another name or keyword.';
+    $('[data-show]').textContent = 'Show ' + hits.length;
+    syncFilters();
+    store.set({list: url});
   };
-  const load = () => { const u = new URLSearchParams(location.search), t = (u.get('t') || '').split(','); boxes.forEach(b => b.checked = t.includes(b.value)); q.value = u.get('q') || ''; sort.value = u.get('sort') || ''; if (sort.selectedIndex < 0) sort.value = ''; render(); };
-  changed = () => { history.pushState(null, '', query()); render(); if (scrollY > 0 && innerWidth >= 900) scrollTo(0, 0); };
-  sort.onchange = changed; let tm; q.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { history.replaceState(null, '', query()); render(); }, 60); };
-  $('.search').onsubmit = e => { e.preventDefault(); q.blur(); };
-  addEventListener('popstate', load); load();
-} else $('[data-show]').textContent = 'Show';
-fade();
+  let timer;
+  const load = () => {
+    clearTimeout(timer);
+    const u = new URLSearchParams(location.search);
+    selectTags((u.get('t') || '').split(','));
+    q.value = u.get('q') || '';
+    sort.value = u.get('sort') === 'az' ? 'az' : '';
+    render();
+  };
+  const update = replace => {
+    clearTimeout(timer);
+    if (query() !== location.pathname + location.search) history[replace ? 'replaceState' : 'pushState'](null, '', query());
+    render();
+    if (!sheet && scrollY > 0) scrollTo(0, 0);
+  };
+  changed = () => update(false);
+  sort.onchange = changed;
+  q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => update(true), 65); };
+  q.onkeydown = e => {
+    if (e.key === 'ArrowDown' && !e.isComposing) {
+      e.preventDefault(); update(true);
+      $('.card:not([hidden])', grid)?.focus();
+    }
+  };
+  $('.search').onsubmit = e => { e.preventDefault(); update(true); q.blur(); };
+  addEventListener('popstate', load);
+  addEventListener('pageshow', e => { if (e.persisted) load(); });
+  load();
+} else {
+  selectTags((previous.get('t') || '').split(','));
+  q.value = previous.get('q') || '';
+  const back = query();
+  $('[data-all-stories]').setAttribute('href', back);
+  $('[data-show]').textContent = 'Show stories';
+  syncFilters();
+  // A fresh header search spans the collection. The return link keeps the
+  // original selection even while a reader is editing the search field.
+  $('.search').onsubmit = e => { e.preventDefault(); location.href = listURL([], q.value, previous.get('sort')); };
+}
 
 /* ---------- sources, pictures ---------- */
 document.addEventListener('click', e => {
@@ -154,9 +335,70 @@ $$('[data-step]').forEach(a => {
   a.onpointerenter = e => { if (e.pointerType === 'mouse') lit(true); }; a.onpointerleave = () => lit(false); a.onfocus = () => { if (a.matches(':focus-visible')) lit(true); }; a.onblur = () => lit(false);
   a.onclick = e => { e.preventDefault(); lit(false); jump(a.dataset.step); if (!e.detail) $('button.mr', document.getElementById(a.dataset.step))?.focus({preventScroll: true}); };
 });
-const land = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id) jump(id, true); };
-addEventListener('hashchange', land); if (location.hash) { land(); addEventListener('load', land); }
-
+// A search may land several screens down an expanded row. Match rendered
+// text, including phrases split across links, without replacing any links.
+function highlight(root, text) {
+  const blocks = root.matches('#sources > li') ? [...root.children]
+    : root.matches('.m') ? $$('.mr b,.mx p,.mx figcaption', root)
+    : [root, ...$$('p,td,th', root)];
+  const rows = [];
+  for (const block of blocks) {
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+      const n = walker.currentNode;
+      if (!n.parentElement.closest('[hidden],button.src,svg')) nodes.push(n);
+    }
+    rows.push([nodes, nodes.map(n => n.data).join('')]);
+  }
+  const match = searchFor(text).best(rows, fold($('.subject-name')?.textContent || location.pathname.split('/')[1]));
+  if (!match) return;
+  let offset = 0, first;
+  const [start, length] = match.span;
+  for (const n of match.target) {
+    const a = Math.max(0, start - offset), b = Math.min(n.length, start + length - offset);
+    offset += n.length;
+    if (a >= b) continue;
+    const mark = document.createElement('mark');
+    mark.className = 'search-hit';
+    if (b < n.length) n.splitText(b);
+    const part = a ? n.splitText(a) : n;
+    part.replaceWith(mark);
+    mark.append(part);
+    first ??= mark;
+  }
+  return first;
+}
+function land() {
+  let id;
+  try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+  const root = document.getElementById(id);
+  if (!root) return;
+  const term = params.get('q')?.trim();
+  const row = root.matches('.m');
+  if (row) jump(id, true);
+  else if (root.matches('#sources,#sources > li')) {
+    $('#sources').hidden = false;
+    $('.allsrc').setAttribute('aria-expanded', 'true');
+  } else if (root.matches('.hs')) {
+    th[hs.indexOf(root)]?.click();
+    const caption = $('[data-cap]', root)?.dataset.cap || root.dataset.cap;
+    if (caption && !$('.search-caption', root)) {
+      const p = document.createElement('p');
+      p.className = 'search-caption';
+      p.textContent = caption;
+      root.append(p);
+    }
+  } else if (!root.matches('#q,#opening,#evidence,#review,#outcome')) return;
+  const hit = term && ($('mark.search-hit', root) || highlight(root, term));
+  if (hit) {
+    hit.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+  } else if (!row) {
+    root.scrollIntoView({block: 'start', behavior: 'instant'});
+    const gap = root.getBoundingClientRect().top - top_.getBoundingClientRect().bottom;
+    if (gap < 12) scrollBy(0, gap - 12);
+  }
+}
 /* ---------- tooltips ---------- */
 // One tooltip for the whole site. An element gets it from data-tip (plain text) or a .tip property (markup).
 const tip = document.createElement('div'); tip.className = 'fl tip'; tip.hidden = true; document.body.append(tip);
@@ -177,16 +419,11 @@ document.addEventListener('focusout', tipOff); document.addEventListener('pointe
 
 /* ---------- chart ---------- */
 // Icons are Lucide outlines (ISC licence, lucide.dev), from app/icons.json.
-const ICON = json('cd')?.icons || {};
+const data = json('cd'), ICON = data?.icons || {};
 const DAY = 864e5, YR = 365.25 * DAY, M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const D = s => { const p = String(s).split('-').map(Number); return Date.UTC(p[0], p[1] ? p[1] - 1 : 0, p[2] || 1); };
 const when = s => { const p = s.split('-'); return (p[1] ? M[p[1] - 1] + ' ' : '') + (p[2] ? +p[2] + ', ' : '') + p[0]; };
-const num = (v, s) => {
-  const r = (x, d) => (+x.toFixed(d)).toLocaleString('en-US');
-  const n = v >= 1e9 ? r(v / 1e9, 1) + ' billion' : v >= 1e6 ? r(v / 1e6, 1) + ' million' : v >= 1e4 && !s.prefix ? r(v / 1e3, v < 1e5 ? 1 : 0) + 'K' : v.toLocaleString('en-US');
-  return (s.prefix || '') + n + (s.suffix || '');
-};
-const full = (v, s) => (s.prefix || '') + v.toLocaleString('en-US') + (s.suffix || '');
+const full = (v, s) => (s.prefix || '') + v.toLocaleString('en-US', {maximumFractionDigits: 12}) + (s.suffix || '');
 const html = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const curly = s => html(s.replace(/(^|[\s(])"/g, '$1“').replace(/"/g, '”').replace(/'/g, '’'));
 const ic = (k, on, s = 14) => `<svg class="ic${on ? ' on' : ''}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${ICON[k || 'dot']}</svg>`;
@@ -194,26 +431,102 @@ const ic = (k, on, s = 14) => `<svg class="ic${on ? ' on' : ''}" width="${s}" he
 const about = e => `<div class="kh">${e.nth ? `<i class="nb2">${e.nth}</i>` : ic(e.type, true)}<time>${when(e.date)}</time></div><p class="tt">${html(e.title)}</p>`;
 const compactNumber = new Intl.NumberFormat('en-US', {notation: 'compact', maximumSignificantDigits: 3});
 const compact = (v, s) => (s.prefix || '') + compactNumber.format(v) + (s.suffix || '');
-const el = $('[data-chart]'), data = json('cd');
+const el = $('[data-chart]');
 if (el && data?.series.length) chart(el, data);
 
 function chart(el, o) {
-  const ev = o.moments.map(e => ({...e, t: D(e.date)})), main = Math.max(0, ev.findIndex(e => e.main)), tens = o.scale === 'tens', named = ev.some(e => e.nth);
-  const range = s => { if (s.unit === 'popularity') return ''; const a = s.points[0].v, z = s.points.at(-1).v, m = Math.max(...s.points.map(p => p.v)); return m >= 1.5 * z ? `highest shown ${num(m, s)}` : `${num(a, s)} to ${num(z, s)}`; };
-  // Calendar placeholders locate an event on the axis. They do not tell us how long a gap lasted.
-  const dates = [...ev.map(e => e.date), ...o.series.flatMap(s => s.points.map(p => p.d))];
-  const ts = dates.map(D).sort((a, b) => a - b), a = ts[0], b = ts.at(-1);
-  const notes = o.series.filter(s => s.note || s.fromBreak).map(s => {
+  const ev = o.moments.map(e => ({...e, t: D(e.date)})), main = Math.max(0, ev.findIndex(e => e.main)), named = ev.some(e => e.nth);
+  // A unit is necessary but not sufficient. An annual flow and a balance
+  // on December 31 are different observations even in the same currency.
+  function measure(s) {
+    const text = (s.label + ' ' + (s.unit || '')).toLowerCase();
+    if (s.total) return 'step';
+    if (/\b(rank(?:ing)?s?|chart position)\b/.test(text)) return 'rank';
+    if (/\b(revenues?|sales|arr|mrr|valuation|book value|annual|yearly|year[- ]end|cash on hand|each (?:year|month|week)|installations|companies signed up|completed month|point[- ]in[- ]time)\b/.test(text)) return 'nearest';
+    return 'continuous';
+  }
+  const series = o.series.map((s, i) => {
+    const mode = measure(s);
+    return {...s, i, mode, prefix: s.prefix || (mode === 'rank' ? '#' : ''), suffix: s.suffix || ''};
+  });
+  const sets = new Map();
+  for (const s of series) {
+    const period = s.label.toLowerCase().match(/\b(daily|monthly|weekly|annual|annualized|yearly|book value|valuation|recurring|total sales)\b/)?.[0];
+    const key = JSON.stringify([s.unit || s.label, s.prefix, s.suffix, s.mode, period]);
+    if (!sets.has(key)) sets.set(key, []);
+    sets.get(key).push(s);
+  }
+  const groups = [...sets.values()];
+  // The short control chooses a measure. The legend always carries the
+  // full authored label, including coverage dates and qualifications.
+  function groupName(group) {
+    const s = group[0], text = s.label;
+    if (group.length > 1) {
+      if (s.unit === 'stars' && group.some(r => /github/i.test(r.label))) return 'GitHub stars';
+      if (group.every(r => /monthly revenue/i.test(r.label))) return 'Monthly revenue';
+      if (group.every(r => /pledge/i.test(r.label))) return 'Kickstarter pledges';
+      if (group.every(r => /followers|subscribers/i.test(r.label))) return 'Followers and subscribers';
+    }
+    const short = text.match(/^(.*?)(?: through | by launch| \(|, | since )/i)?.[1] || text;
+    if (/^followers on X$/i.test(short)) return 'X followers';
+    if (/^X post|post on X/i.test(text)) return 'X post views';
+    if (s.unit === 'share of teams') return 'Share of teams';
+    if (s.unit === 'share of requests') return 'Request share';
+    if (/^GitHub accounts filing/i.test(text)) return 'GitHub first reports';
+    return short;
+  }
+  const options = groups.map(groupName);
+  const ids = group => JSON.stringify(group.map(s => s.i));
+  let active = groups[0];
+  const picker = groups.length === 1 ? '' : `<div class="series-picker" role="group" aria-label="Chart measure">${groups.map((group, i) => {
+    const name = options.filter(n => n === options[i]).length > 1 ? group[0].label : options[i];
+    return `<button type="button" class="series-choice" aria-pressed="${i === 0}" aria-controls="series-plot" data-series="${ids(group)}">${curly(name)}</button>`;
+  }).join('')}</div>`;
+  const range = s => {
+    if (s.unit === 'popularity') return '';
+    const values = s.points.filter(p => !s.total || p.add != null).map(p => p.v);
+    if (!values.length) return '';
+    if (values.length === 1) return compact(values[0], s);
+    const high = Math.max(...values);
+    if (s.mode !== 'rank' && high > 0 && high >= 1.5 * values.at(-1)) return `highest shown ${compact(high, s)}`;
+    return `${compact(values[0], s)} to ${compact(values.at(-1), s)}`;
+  };
+  // All measures keep the full event axis, even when a measure ends early.
+  const dates = [...ev.map(e => e.date), ...series.flatMap(s => s.points.map(p => p.d))];
+  const ts = [...new Set(dates.map(D))].sort((a, b) => a - b), a = ts[0], b = ts.at(-1);
+  const notes = series.filter(s => s.note || s.fromBreak).map(s => {
     const first = s.points[0];
     const gap = s.fromBreak ? `No reading for ${when(s.fromBreak)}. The first was ${html(full(first.v, s))} on ${when(first.d)}. ` : '';
     return `<p class="nn"><b>${curly(s.label)}</b> ${gap}${curly(s.note || '')}</p>`;
   }).join('');
-  el.innerHTML = `<div class="lg">${o.series.map((s, i) => `<span><i class="k${i}${s.dots ? ' do' : ''}"></i>${curly(s.label)} <b>${range(s)}</b></span>`).join('')}<button type="button" class="src" aria-expanded="false">Numbers</button></div><div class="pw"></div><div class="ntw" hidden><p class="nn">≈ marks an estimate between two readings. A dash means no figure is available.</p>${notes}<table class="nt"><thead><tr><th>Date<th>What<th>Number<th>Source</thead><tbody>${o.series.flatMap(s => s.points.map(p => `<tr><td>${when(p.d)}<td>${curly(s.label)}<td>${s.total ? p.add == null ? 'Never made public' : full(p.add, s) + (p.v === p.add ? '' : `, ${full(p.v, s)} in all`) : full(p.v, s)}<td><a href="${html(p.u)}" target="_blank" rel="noopener">${curly(p.t)}</a>`)).join('')}</table></div>`;
-  const pw = $('.pw', el), tg = $('.src', el), tb = $('.ntw', el);
-  tg.onclick = () => { tb.hidden = !tb.hidden; tg.setAttribute('aria-expanded', !tb.hidden); };
+  const help = ['Dots mark recorded figures.',
+    series.some(s => s.mode === 'continuous') && '≈ marks an estimate between readings.',
+    series.some(s => s.mode === 'nearest' || s.mode === 'rank') && 'A second date identifies the nearest recorded figure.',
+    series.some(s => s.mode === 'rank') && 'First place is at the top.',
+    'A dash means no figure is available.'].filter(Boolean).join(' ');
+  const rows = series.flatMap(s => s.points.map(p => {
+    const amount = !s.total ? full(p.v, s) : p.add == null ? 'Undisclosed' : full(p.add, s) + (p.v === p.add ? '' : `, ${full(p.v, s)} in all`);
+    return `<tr><td><time datetime="${p.d}">${when(p.d)}</time></td><td>${curly(s.label)}</td><td>${html(amount)}</td><td><a href="${html(p.u)}" target="_blank" rel="noopener">${curly(p.t)}</a></td></tr>`;
+  })).join('');
+  el.innerHTML = `${picker}<div class="lg"><button type="button" class="src" aria-expanded="false" aria-controls="chart-data">Data and sources</button></div><div class="pw" id="series-plot"></div><div class="ntw" id="chart-data" role="region" aria-label="Chart data and sources" tabindex="0" hidden><p class="nn">${help}</p>${notes}<table class="nt"><thead><tr><th>Date</th><th>Measure</th><th>Value</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const pw = $('.pw', el), tg = $('.src', el), tb = $('.ntw', el), choices = $$('.series-choice', el);
+  tg.onclick = e => {
+    e.stopPropagation(); // The site also delegates source disclosures.
+    tb.hidden = !tb.hidden;
+    tg.setAttribute('aria-expanded', !tb.hidden);
+  };
+  function select(i) {
+    active = groups[i];
+    el.dataset.activeSeries = ids(active);
+    choices.forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+    $$('.lg > span', el).forEach(n => n.remove());
+    tg.insertAdjacentHTML('beforebegin', active.map(s => `<span data-series="${s.i}" data-mode="${s.mode}"><i class="k${s.i}"></i>${curly(s.label)} <b>${html(range(s))}</b></span>`).join(''));
+    draw();
+  }
+  choices.forEach((button, i) => button.onclick = () => { if (groups[i] !== active) select(i); });
   // From the top down: the break names, the icons, then the lines. Each has its own row, so nothing can sit on top of a name.
   let NAMES = 0, ICONS, STEM, TOP;
-  let act = main, xs = [], pos = [], names = [], W = 0, lines = [], dots = [], guide, fl, xOf, yOf, tOf, cut, t0, t1, bot;
+  let act = main, xs = [], pos = [], names = [], W = 0, lines = [], readings = [], dots = [], guide, fl, xOf, yOf, tOf, cut, t0, t1, bot;
   const pen = document.createElement('canvas').getContext('2d'), wide = (t, px) => { pen.font = `650 ${px}px "Hanken Grotesk",system-ui,sans-serif`; return pen.measureText(t).width; };
   // Moves things apart just enough to keep them in order, clear of each other and inside the graph, as near as possible to where they belong.
   const spread = (at, w, gap) => {
@@ -242,20 +555,46 @@ function chart(el, o) {
         .map(z => rowSize(n, r, ...z)).find(row => row.fits));
       if (nameRows.every(Boolean)) break;
     }
+    // A late font or an unexpectedly long caption can exceed even a
+    // one-label row. Keep its full text and its own leader in that case.
+    nameRows = nameRows.map((row, r) => {
+      if (row) return row;
+      const last = rowSize(br.length, r, 4, 10.5, 3);
+      last.w[r] = Math.max(12, W - r * (8 + last.g));
+      last.limit = last.w[r] - 8;
+      return last;
+    });
     const rowHeight = 25;
     NAMES = nameRows.length ? (nameRows.length - 1) * rowHeight + 20 : 0;
     ICONS = NAMES + (named ? 28 : 11); STEM = ICONS + 11; TOP = STEM + 8;
     const yb = TOP + plotH, H = yb + 20;
-    // Each unit has a range of its own, so followers never flatten dollars. On the tens scale every step up is ten times the last, and a zero sits on the bottom line.
-    const unit = r => r.unit || r.label, span = {}; o.series.forEach(r => { (span[unit(r)] ||= {v: []}).v.push(...r.points.map(p => p.v)); });
-    // Each further unit tops out a little lower, so two lines never end on the same spot.
-    Object.values(span).forEach((u, k) => u.top = plotH - 8 - 11 * k);
-    for (const u of Object.values(span)) { const l = Math.log10(Math.min(...u.v.filter(v => v > 0))); u.max = Math.max(...u.v); u.lo = Math.floor(l + 1e-9) - (u.v.some(v => v <= 0) && l % 1 < 1e-9 ? 1 : 0); u.hi = Math.max(u.lo + 1, Math.log10(u.max)); }
-    yOf = (v, r) => { const u = span[unit(r)]; return yb - u.top * (tens ? (v > 0 ? Math.max(0, (Math.log10(v) - u.lo) / (u.hi - u.lo)) : 0) : v / u.max); };
-    // The scale down the side only means something when everything is counted in the same thing.
-    const one = tens && Object.keys(span).length === 1, up0 = one && Object.values(span)[0].lo, up1 = one && Object.values(span)[0].hi;
-    const steps = []; if (one) { const n = Math.ceil((up1 - up0) / 4); for (let k = Math.floor(up1 + 1e-9); k > up0; k -= n) steps.unshift(k); }
-    const said = k => 10 ** k >= 1e6 ? num(10 ** k, {}) : (10 ** k).toLocaleString('en-US'), gut = one ? Math.ceil(Math.max(...steps.map(k => said(k).length)) * 6.3) + 12 : 0;
+    // One compatible group, one scale. Ranked positions improve upwards.
+    const firstSeries = active[0], rank = firstSeries.mode === 'rank';
+    const values = active.flatMap(s => s.points.filter(p => !s.total || p.add != null).map(p => p.v));
+    const high = Math.max(1, ...values), low = Math.min(0, ...values);
+    const tens = !rank && o.scale === 'tens' && values.every(v => v >= 0) && values.some(v => v > 0);
+    const bottom = tens ? Math.floor(Math.log10(Math.min(...values.filter(v => v > 0)))) - Number(values.includes(0)) : low;
+    const top = tens ? Math.max(bottom + 1, Math.log10(high)) : high;
+    const height = plotH - 9;
+    yOf = v => {
+      if (rank) return yb - height + height * (v - 1) / Math.max(1, high - 1);
+      const level = tens ? v > 0 ? Math.log10(v) : bottom : v;
+      return yb - height * (level - bottom) / (top - bottom);
+    };
+    const steps = [];
+    if (rank) steps.push(...(high > 1 ? [1, high] : [1]));
+    else if (tens) {
+      const stride = Math.ceil((top - bottom) / 4);
+      for (let k = Math.floor(top); k > bottom; k -= stride) steps.unshift(10 ** k);
+    } else {
+      const raw = (high - low) / 3, m = 10 ** Math.floor(Math.log10(raw));
+      const step = [1, 2, 2.5, 5, 10].find(k => k * m >= raw) * m;
+      for (let v = Math.ceil(low / step) * step; v <= high; v += step) {
+        if (v > low && (v - low) * height / (high - low) >= 16) steps.push(v);
+      }
+    }
+    const said = v => compact(v, firstSeries);
+    const gut = steps.length ? Math.ceil(Math.max(...steps.map(v => wide(said(v), 12)))) + 7 : 0;
     // Every long stretch with no moment, no number and no line through it is shortened and marked, so the part with the lines gets the room.
     const drawn = o.series.flatMap(s => [D(s.points[0].d), D(s.points.at(-1).d)]), life = Math.max(...drawn) - Math.min(...drawn), cuts = [], inner = W - 22 - gut;
     const CW = n => n ? Math.min(phone ? 66 : 110, .5 * inner / n) : 0, pxOf = () => (inner - CW(cuts.length) * cuts.length) / ((b - a - cuts.reduce((n, c) => n + c[1] - c[0], 0)) || 1);
@@ -272,7 +611,10 @@ function chart(el, o) {
     xOf = x; t0 = a; t1 = b; bot = yb; cut = t => cuts.some(c => t > c[0] && t < c[1]);
     tOf = X => { let l = a, h = b; for (let i = 0; i < 40; i++) { const m = (l + h) / 2; if (x(m) < X) l = m; else h = m; } return l; };
     lines = []; let s = '';
-    s += steps.map(k => { const y = yOf(10 ** k, o.series[0]).toFixed(1); return `<path class="gr" d="M${gut} ${y}H${W}"/><text x="0" y="${+y + 4}">${said(k)}</text>`; }).join('');
+    s += steps.map(v => {
+      const y = yOf(v);
+      return `<path class="gr" d="M${gut} ${y}H${W}"/><text x="0" y="${y + 4}">${html(said(v))}</text>`;
+    }).join('');
     // Dates under the line. The start of each stretch goes first, then the steps between, wherever there's room.
     const taken = [], label = (X, l) => { const w = wide(l, 12) * .96, L = Math.max(0, Math.min(W - w, X - w / 2)); if (taken.some(q => L < q[1] + 12 && L + w > q[0] - 12)) return false; taken.push([L, L + w]); s += `<text x="${L.toFixed(1)}" y="${yb + 17}">${l}</text>`; return true; };
     const mo = 30.44 * DAY, byMonth = px * YR > 150, parts = [], tick = X => { s += `<path class="ax" d="M${X.toFixed(1)} ${yb}v4"/>`; }; let from = a; cuts.forEach(c => { parts.push([from, c[0]]); from = c[1]; }); parts.push([from, b]);
@@ -301,14 +643,14 @@ function chart(el, o) {
     if (named) {
       const stems = new Map();
       for (let r = nameRows.length - 1; r >= 0; r--) {
-        const {of, w, f, g} = nameRows[r], y = r * rowHeight;
+        const {of, w, f, g, limit} = nameRows[r], y = r * rowHeight;
         const at = spread(of.map(i => stems.get(i)?.x ?? pos[i]), w, g);
         of.forEach((i, k) => {
           const l = at[k] - w[k] / 2, right = l + w[k];
           const tail = stems.get(i) || {x: pos[i], path: `L${pos[i]} ${ICONS - 9}`};
           if (br.indexOf(i) % nameRows.length === r) {
             const start = Math.max(l + 6, Math.min(right - 6, tail.x));
-            names.push({i, l, r: right, f, y, path: `M${start} ${y + 19}V${y + 21}${tail.path}`});
+            names.push({i, l, r: right, f, y, limit, path: `M${start} ${y + 19}V${y + 21}${tail.path}`});
           } else {
             stems.set(i, {x: at[k], path: `L${at[k]} ${y - 1}V${y + 21}${tail.path}`});
           }
@@ -319,17 +661,18 @@ function chart(el, o) {
     }
     ev.forEach((e, i) => s += `<path class="ev${e.nth ? ' bk' : ''}${e.main ? ' mn' : ''}" data-e="${i}" d="M${pos[i].toFixed(1)} ${STEM}L${xs[i].toFixed(1)} ${TOP}V${yb}"/>`);
     names.sort((a, b) => a.i - b.i); // Preserve chronological reading order after packing multiple rows.
-    names.forEach(q => s += `<path class="ev leader${q.q ? '' : ' bk'}" data-e="${q.i}" d="${q.path || `M${Math.max(q.l + 8, Math.min(q.r - 8, pos[q.i]))} ${q.y + 19}V${q.y + 21}L${pos[q.i]} ${ICONS - 9}`}"/><g class="tg${q.q ? ' q' : ''}" data-e="${q.i}"><rect x="${q.l.toFixed(1)}" y="${q.y}" width="${(q.r - q.l).toFixed(1)}" height="20" rx="6"/><text text-anchor="middle" x="${((q.l + q.r) / 2).toFixed(1)}" y="${q.y + 14}" style="font-size:${q.f}px">${html(labelFor(q.i))}</text></g>`);
+    names.forEach(q => s += `<path class="ev leader${q.q ? '' : ' bk'}" data-e="${q.i}" d="${q.path || `M${Math.max(q.l + 8, Math.min(q.r - 8, pos[q.i]))} ${q.y + 19}V${q.y + 21}L${pos[q.i]} ${ICONS - 9}`}"/><g class="tg${q.q ? ' q' : ''}" data-e="${q.i}"><rect x="${q.l.toFixed(1)}" y="${q.y}" width="${(q.r - q.l).toFixed(1)}" height="20" rx="6"/><text text-anchor="middle" x="${((q.l + q.r) / 2).toFixed(1)}" y="${q.y + 14}" style="font-size:${q.f}px"${q.limit ? ' textLength="' + q.limit + '" lengthAdjust="spacingAndGlyphs"' : ''}>${html(labelFor(q.i))}</text></g>`);
     ev.forEach((e, i) => s += `<g class="ic${e.nth ? ' bk' : ''}" data-e="${i}" transform="translate(${pos[i].toFixed(1)} ${ICONS}) scale(${scale})">${e.nth ? '<circle class="bc" r="10"/>' : ''}<g transform="translate(-6.5 -6.5) scale(.5417)">${ICON[e.type || 'dot']}</g></g>`);
-    o.series.forEach((r, i) => {
-      const points = lines[i] = r.points.map(p => ({...p, t: D(p.d), x: x(D(p.d)), y: yOf(p.v, r)}));
+    active.forEach(r => {
+      const i = r.i;
+      const points = lines[i] = r.points.map(p => ({...p, t: D(p.d), x: x(D(p.d)), y: yOf(p.v)}));
       const xy = p => p.x.toFixed(2) + ' ' + p.y.toFixed(2);
-      // A straight segment in raw values is curved on a logarithmic chart.
-      // Subdivide until the path and the interpolated marker agree to a fraction of a pixel.
+      // Only a continuous line represents intermediate values. On a log
+      // axis, interpolate in raw units and bend the path to match the marker.
       const segment = (a, b, depth = 0) => {
         if (tens && depth < 14) {
           const mid = {x: (a.x + b.x) / 2, v: (a.v + b.v) / 2};
-          mid.y = yOf(mid.v, r);
+          mid.y = yOf(mid.v);
           if (Math.abs(mid.y - (a.y + b.y) / 2) > .15) return segment(a, mid, depth + 1) + segment(mid, b, depth + 1);
         }
         return 'L' + xy(b);
@@ -337,9 +680,10 @@ function chart(el, o) {
       let solid = '', sparse = '';
       for (let k = 1; k < points.length; k++) {
         const a = points[k - 1], b = points[k];
-        if (b.gapBefore) continue;
+        if (b.gapBefore || (r.total && a.add == null)) continue;
         const start = 'M' + xy(a);
         if (r.total) solid += start + 'H' + b.x.toFixed(2) + 'V' + b.y.toFixed(2);
+        else if (r.mode !== 'continuous') sparse += start + 'L' + xy(b);
         else if (b.t - a.t > 90 * DAY || b.x - a.x > W / 5) sparse += start + segment(a, b);
         else solid += start + segment(a, b);
       }
@@ -349,35 +693,52 @@ function chart(el, o) {
       points.forEach((q, k) => {
         if (r.total && q.add == null) return;
         const at = `cx="${q.x.toFixed(2)}" cy="${q.y.toFixed(2)}"`;
-        if (k === points.length - 1) s += `<circle class="hd" ${at} r="5.5"/><circle class="d${i}" ${at} r="3.75"/>`;
-        else if (points.length <= 24 || q.gapBefore || points[k + 1].gapBefore) s += `<circle class="d${i}" ${at} r="2.25"/>`;
+        const last = k === points.length - 1;
+        if (last) s += `<circle class="hd" ${at} r="5.5"/>`;
+        const radius = last ? 3.75 : points.length > W / 3 ? 1.45 : points.length > 60 ? 1.95 : 2.5;
+        s += `<circle class="d${i} obs" data-series="${i}" data-date="${q.d}" ${at} r="${radius}"/>`;
       });
     });
-    s += `<path class="gd"/>` + o.series.map((r, i) => `<circle class="dt d${i}" r="4.5" style="display:none"/>`).join('');
-    pw.innerHTML = `<svg class="plot" tabindex="0" role="group" aria-label="Graph. The left and right arrows move between moments, and Enter opens one in the timeline." width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg><div class="fl" role="status" hidden></div>`;
-    guide = $('.gd', pw); dots = $$('.dt', pw); fl = $('.fl', pw); wire($('svg', pw));
+    readings = active.flatMap(r => lines[r.i].filter(p => !r.total || p.add != null)).sort((a, b) => a.t - b.t);
+    s += '<path class="gd"/>' + active.map(r => `<circle class="dt d${r.i}" r="4.5" style="display:none"/>`).join('');
+    const plotLabel = active.map(r => r.label).join(', ');
+    const help = 'Left and right move between events. Enter opens the event. Shift with left or right moves between readings. Home and End show the first and last. Up and down scroll the popup. Escape dismisses it.';
+    const focus = document.activeElement === $('.plot', pw);
+    pw.innerHTML = `<svg class="plot" tabindex="0" role="group" aria-label="${html(plotLabel)}. ${help}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg><div class="fl" role="status" aria-atomic="true" hidden></div>`;
+    guide = $('.gd', pw); dots = $$('.dt', pw); fl = $('.fl', pw);
+    const svg = $('.plot', pw);
+    wire(svg);
+    if (focus) svg.focus({preventScroll: true});
   }
   const mark = i => $$('[data-e]', pw).forEach(n => n.classList.toggle('on', +n.dataset.e === i));
   addEventListener('step', x => mark(ev.findIndex(e => e.id === x.detail)));
 
-  // One selected day for every line, regardless of whether it came from an
-  // event, a pointer, a drag, or the keyboard. Only join observations in range.
-  function reading(k, t) {
-    const p = lines[k], s = o.series[k];
-    const i = p.findLastIndex(q => q.t <= t), a = p[i], b = p[i + 1];
+  // The first day of a month is an axis position, not an event date.
+  // For sparse series, keep the marker on the observation and name its date.
+  function reading(s, t, date) {
+    const p = lines[s.i], i = p.findLastIndex(q => q.t <= t), a = p[i], b = p[i + 1];
     if (!a || t > p.at(-1).t || (t !== a.t && b?.gapBefore)) return null;
     if (s.total && a.add == null) return null;
-    if (a.t === t || s.total) return {v: a.v, y: a.y};
+    if (a.d === date) return {kind: 'observed', point: a};
+    if (s.mode === 'nearest' || s.mode === 'rank') {
+      const point = b && b.t - t < t - a.t ? b : a;
+      return {kind: 'nearby', point};
+    }
+    if (a.t === t || (date.length < 10 && (!s.total || b?.d.startsWith(date)))) return null;
+    if (s.total) return {kind: 'step', point: {x: xOf(t), y: a.y, v: a.v}};
     const v = a.v + (b.v - a.v) * (t - a.t) / (b.t - a.t);
-    return {v, y: yOf(v, s), estimate: true};
+    return {kind: 'estimate', point: {x: xOf(t), y: yOf(v), v}};
   }
-  function show(X, e = -1) {
+  function show(X, e = -1, observation) {
     let t, date;
     if (e >= 0) { t = ev[e].t; date = ev[e].date; act = e; }
+    else if (observation) { t = observation.t; date = observation.d; }
     else {
-      const q = lines.flat().reduce((best, p) => Math.abs(p.x - X) < Math.abs(best.x - X) ? p : best);
-      // WebKit rounds pointer coordinates down to a whole pixel.
-      if (Math.abs(q.x - X) <= 1.25) { t = q.t; date = q.d; }
+      // Snap to actual observation pixels, including WebKit's rounded coordinates.
+      const i = readings.findIndex(p => p.x >= X);
+      const prev = i < 0 ? readings.at(-1) : readings[i - 1], next = readings[i];
+      const q = !next || (prev && X - prev.x <= next.x - X) ? prev : next;
+      if (q && Math.abs(q.x - X) <= 1.25) { t = q.t; date = q.d; }
       else {
         if (X < xOf(t0) || X > xOf(t1)) return hide();
         const instant = tOf(X);
@@ -386,15 +747,22 @@ function chart(el, o) {
         date = new Date(t).toISOString().slice(0, 10);
       }
     }
-    const x = xOf(t), got = o.series.map((s, k) => reading(k, t));
+    // Scrolling an above-plot popup in mobile WebKit issues a fresh pointermove
+    // over the same marker. Replacing the content would reset scroll and tap state.
+    if (!fl.hidden && fl.dataset.date === date && fl.dataset.event === String(e)) return;
+    fl.dataset.date = date; fl.dataset.event = e;
+    const x = xOf(t), got = active.map(s => reading(s, t, date));
     guide.setAttribute('d', e >= 0 ? '' : `M${x} ${TOP}V${bot}`); mark(e);
     dots.forEach((c, k) => {
-      c.style.display = got[k] ? '' : 'none';
-      if (got[k]) { c.setAttribute('cx', x); c.setAttribute('cy', got[k].y); }
+      const point = got[k]?.point;
+      c.style.display = point ? '' : 'none';
+      if (point) { c.setAttribute('cx', point.x); c.setAttribute('cy', point.y); }
     });
     fl.innerHTML = (e >= 0 ? about(ev[e]) : `<time>${when(date)}</time>`) + got.map((g, k) => {
-      const s = o.series[k], value = g ? (g.estimate ? '≈' : '') + compact(g.v, s) : '—';
-      return `<div class="v"><i class="k${k}"></i><div><span>${curly(s.label)}</span><b>${html(value)}</b></div></div>`;
+      const s = active[k], kind = g?.kind || 'missing';
+      const value = g ? (kind === 'estimate' ? '≈' : '') + compact(g.point.v, s) : '—';
+      const stamp = kind === 'nearby' ? `<br>Nearest · <time datetime="${g.point.d}">${when(g.point.d)}</time>` : '';
+      return `<div class="v" data-series="${s.i}" data-reading="${kind}"><i class="k${s.i}"></i><div><span>${curly(s.label)}${stamp}</span><b>${html(value)}</b></div></div>`;
     }).join('');
     $('time', fl).dateTime = date;
     fl.classList.remove('tap', 'un'); fl.hidden = false;
@@ -431,12 +799,12 @@ function chart(el, o) {
     const near = e => {
       const r = svg.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top;
       if (named && Y < NAMES + 2) { const q = names.find(q => X > q.l - 3 && X < q.r + 3 && Y >= q.y - 1 && Y < q.y + 22); if (q) return {X, Y, i: q.i}; }
-      if (Y >= STEM + 6) return {X, i: -1};
+      if (!pos.length || Y >= STEM + 6) return {X, i: -1};
       const i = pos.reduce((b, x, i) => Math.abs(x - X) < Math.abs(pos[b] - X) ? i : b, 0);
       return {X, i: Math.abs(pos[i] - X) <= 12 ? i : -1};
     };
     const move = e => { const n = near(e); show(n.X, n.i); svg.style.cursor = n.i >= 0 ? 'pointer' : ''; return n; };
-    svg.onfocus = () => { if (fl.hidden && svg.matches(':focus-visible')) show(0, act); };
+    svg.onfocus = () => { if (fl.hidden && svg.matches(':focus-visible')) ev.length ? show(0, act) : show(0, -1, readings[0]); };
     svg.onpointermove = e => {
       if (start !== null && Math.abs(e.clientX - start) >= 3) dragged = true;
       if (dragged && start !== null) show(e.clientX - svg.getBoundingClientRect().left);
@@ -458,13 +826,38 @@ function chart(el, o) {
     fl.onmousedown = e => e.preventDefault();
     fl.onclick = () => { if (!fl.classList.contains('tap')) return; const id = ev[act].id; hide(); jump(id); };
     svg.onkeydown = e => {
-      if (!fl.hidden && fl.scrollHeight > fl.clientHeight && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-        e.preventDefault(); fl.scrollTop += e.key === 'ArrowDown' ? 36 : -36; return;
+      if (!fl.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        e.preventDefault();
+        fl.scrollTop += e.key === 'ArrowDown' ? 36 : -36;
+        return;
       }
-      const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); act = Math.min(ev.length - 1, Math.max(0, act + (fl.hidden ? 0 : d))); show(0, act); } else if (e.key === 'Enter') { e.preventDefault(); const id = ev[act].id; jump(id); $(`#${CSS.escape(id)} button.mr`)?.focus({preventScroll: true}); } else if (e.key === 'Escape' && !fl.hidden && (svg.matches(':focus-visible') || document.documentElement.classList.contains('kb'))) { hide(); e.stopPropagation(); } };
+      const d = {ArrowLeft: -1, ArrowRight: 1}[e.key];
+      if (e.key === 'Home' || e.key === 'End' || (d && (e.shiftKey || !ev.length))) {
+        e.preventDefault();
+        if (!readings.length) return;
+        const t = fl.hidden ? ev[act]?.t ?? t0 : D(fl.dataset.date);
+        const point = e.key === 'Home' ? readings[0] : e.key === 'End' ? readings.at(-1)
+          : d === 1 ? readings.find(p => p.t > t) || readings.at(-1) : readings.findLast(p => p.t < t) || readings[0];
+        show(point.x, -1, point);
+        return;
+      }
+      if (d && ev.length) {
+        e.preventDefault();
+        act = Math.min(ev.length - 1, Math.max(0, act + (fl.hidden ? 0 : d)));
+        show(0, act);
+      } else if (e.key === 'Enter' && !fl.hidden && +fl.dataset.event >= 0) {
+        e.preventDefault();
+        const id = ev[act].id;
+        hide();
+        jump(id);
+        $('button.mr', document.getElementById(id))?.focus({preventScroll: true});
+      } else if (e.key === 'Escape' && !fl.hidden) {
+        e.preventDefault(); hide(); e.stopPropagation();
+      }
+    };
   }
   document.addEventListener('pointerdown', e => { if (!pw.contains(e.target)) hide(); });
-  draw(); document.fonts?.ready.then(draw);
+  select(0); document.fonts?.ready.then(draw);
   // Redrawing also changes height. Wait for the observer to finish before writing.
   let pending = 0;
   new ResizeObserver(() => {
@@ -478,3 +871,14 @@ function chart(el, o) {
 // Focus rings only for people moving around with the Tab key, never on a click.
 addEventListener('keydown', e => { if (e.key === 'Tab') document.documentElement.classList.add('kb'); });
 addEventListener('pointerdown', () => document.documentElement.classList.remove('kb'), true);
+
+addEventListener('hashchange', land);
+if (location.hash && !home) {
+  const entry = location.href;
+  land();
+  // WebKit may scroll to the native fragment *after* load. Let the chart,
+  // type and gallery settle before positioning the matched words again.
+  addEventListener('pageshow', () => setTimeout(() => {
+    if (location.href === entry) land();
+  }), {once: true});
+}
