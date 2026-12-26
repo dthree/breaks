@@ -39,6 +39,7 @@ let changed = () => { if (innerWidth >= 900) go(); };
 boxes.forEach(b => b.onchange = () => changed());
 
 if (home) {
+  const homeTitle = document.title, brand = $('.brand').textContent.trim();
   const ix = json('ix'), grid = $('#grid'), cards = Object.fromEntries($$('.card', grid).map(c => [c.dataset.slug, c])), sort = $('#sort'), T = ix.tags;
   const ca = Object.fromEntries(Object.entries(cards).map(([k, c]) => [k, $('.ca', c).innerHTML]));
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
@@ -75,7 +76,7 @@ if (home) {
     boxes.forEach(b => { const n = hits.filter(p => p.t.includes(b.value)).length, l = b.closest('.t'); $('em', l).textContent = n; l.classList.toggle('off', !n && !b.checked); b.disabled = !n && !b.checked; });
     $$('.side .g').forEach(g => { const on = !!$('input:checked', g); g.toggleAttribute('data-picked', on); $('.rs', g).hidden = !on; if (on) g.setAttribute('data-open', ''); });
     const w = words(t, q.value.trim(), hits.length); $('#lt').textContent = w.h; $('#li').textContent = w.p ?? intro(t, hits);
-    document.title = t.length || term ? `${w.h} | Unfair Advantage` : 'Unfair Advantage';
+    document.title = t.length || term ? `${w.h} | ${brand}` : homeTitle;
     $$('[data-clear]').forEach(b => b.hidden = b.classList.contains('txt') && !t.length && !term);
     $('#none').hidden = hits.length > 0; $('#none').textContent = term ? `Nothing found for “${q.value.trim()}”.` : '';
     $('[data-show]').textContent = `Show ${hits.length}`; $('.fb span').textContent = t.length ? `Filter (${t.length})` : 'Filter'; fade(); store.set({list: query()});
@@ -188,26 +189,25 @@ const curly = s => html(s.replace(/(^|[\s(])"/g, '$1“').replace(/"/g, '”').r
 const ic = (k, on, s = 14) => `<svg class="ic${on ? ' on' : ''}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${ICON[k || 'dot']}</svg>`;
 // The title on a break marker is the same specific headline as its card.
 const about = e => `<div class="kh">${e.nth ? `<i class="nb2">${e.nth}</i>` : ic(e.type, true)}<time>${when(e.date)}</time></div><p class="tt">${html(e.title)}</p>`;
-// A line whose number means nothing by itself, like Google's 0 to 100. Its values are rounded, so a change has to survive the rounding.
-const bare = s => s.unit === 'popularity';
-const times = (a, b, span) => {
-  const up = b > a, n = Math.round(up ? b / a : a / b), sure = up ? (b - .5) / (a + .5) : (a - .5) / (b + .5);
-  if (!(a > 0 && b > 0 && n > 1 && sure >= 1.5)) return '';
-  return up ? `about ${n === 2 ? 'doubled' : n === 3 ? 'tripled' : n + ' times as popular'} in ${span}` : `down to about ${n === 2 ? 'half' : n === 3 ? 'a third' : 'a ' + n + 'th'} in ${span}`;
-};
-const later = d => d < 1.5 ? 'a day' : d < 6.5 ? `${Math.round(d)} days` : d < 10.5 ? 'a week' : d < 24 ? `${Math.round(d / 7)} weeks` : d < 45 ? 'a month' : d < 330 ? `${Math.round(d / 30.4)} months` : d < 550 ? 'a year' : `${Math.round(d / 365)} years`;
+const compactNumber = new Intl.NumberFormat('en-US', {notation: 'compact', maximumSignificantDigits: 3});
+const compact = (v, s) => (s.prefix || '') + compactNumber.format(v) + (s.suffix || '');
 const el = $('[data-chart]'), data = json('cd');
 if (el && data?.series.length) chart(el, data);
 
 function chart(el, o) {
   const ev = o.moments.map(e => ({...e, t: D(e.date)})), main = Math.max(0, ev.findIndex(e => e.main)), tens = o.scale === 'tens', named = ev.some(e => e.nth);
-  const range = s => { if (bare(s)) return ''; const a = s.points[0].v, z = s.points.at(-1).v, m = Math.max(...s.points.map(p => p.v)); if (s.total && !s.fromBreak) return `${num(0, s)} to ${num(z, s)}`; return m >= 1.5 * z ? `peaked at ${num(m, s)}` : `${num(a, s)} to ${num(z, s)}`; };
-  el.innerHTML = `<div class="lg">${o.series.map((s, i) => `<span><i class="k${i}${s.dots ? ' do' : ''}"></i>${curly(s.label)} <b>${range(s)}</b></span>`).join('')}<button type="button" class="src" aria-expanded="false">Numbers</button></div><div class="pw"></div><div class="ntw" hidden>${o.series.filter(s => s.note).map(s => `<p class="nn"><b>${curly(s.label)}</b> ${curly(s.note)}</p>`).join('')}<table class="nt"><thead><tr><th>Date<th>What<th>Number<th>Source</thead><tbody>${o.series.flatMap(s => s.points.map(p => `<tr><td>${when(p.d)}<td>${curly(s.label)}<td>${s.total ? p.add == null ? 'Never made public' : full(p.add, s) + (p.v === p.add ? '' : `, ${full(p.v, s)} in all`) : full(p.v, s)}<td><a href="${html(p.u)}" target="_blank" rel="noopener">${curly(p.t)}</a>`)).join('')}</table></div>`;
+  const range = s => { if (s.unit === 'popularity') return ''; const a = s.points[0].v, z = s.points.at(-1).v, m = Math.max(...s.points.map(p => p.v)); return m >= 1.5 * z ? `peaked at ${num(m, s)}` : `${num(a, s)} to ${num(z, s)}`; };
+  const notes = o.series.filter(s => s.note || s.fromBreak).map(s => {
+    const first = s.points[0];
+    const gap = s.fromBreak ? `No reading for ${when(s.fromBreak)}. The first was ${html(full(first.v, s))} on ${when(first.d)}. ` : '';
+    return `<p class="nn"><b>${curly(s.label)}</b> ${gap}${curly(s.note || '')}</p>`;
+  }).join('');
+  el.innerHTML = `<div class="lg">${o.series.map((s, i) => `<span><i class="k${i}${s.dots ? ' do' : ''}"></i>${curly(s.label)} <b>${range(s)}</b></span>`).join('')}<button type="button" class="src" aria-expanded="false">Numbers</button></div><div class="pw"></div><div class="ntw" hidden><p class="nn">≈ marks an estimate between two readings. A dash means no figure is available.</p>${notes}<table class="nt"><thead><tr><th>Date<th>What<th>Number<th>Source</thead><tbody>${o.series.flatMap(s => s.points.map(p => `<tr><td>${when(p.d)}<td>${curly(s.label)}<td>${s.total ? p.add == null ? 'Never made public' : full(p.add, s) + (p.v === p.add ? '' : `, ${full(p.v, s)} in all`) : full(p.v, s)}<td><a href="${html(p.u)}" target="_blank" rel="noopener">${curly(p.t)}</a>`)).join('')}</table></div>`;
   const pw = $('.pw', el), tg = $('.src', el), tb = $('.ntw', el);
   tg.onclick = () => { tb.hidden = !tb.hidden; tg.setAttribute('aria-expanded', !tb.hidden); };
   // From the top down: the break names, the icons, then the lines. Each has its own row, so nothing can sit on top of a name.
   let NAMES = 0, ICONS, STEM, TOP;
-  let act = main, xs = [], pos = [], names = [], W = 0, lines = [], dots = [], guide, fl, xOf, tOf, cut, t0, t1, bot;
+  let act = main, xs = [], pos = [], names = [], W = 0, lines = [], dots = [], guide, fl, xOf, yOf, tOf, cut, t0, t1, bot;
   const pen = document.createElement('canvas').getContext('2d'), wide = (t, px) => { pen.font = `650 ${px}px "Hanken Grotesk",system-ui,sans-serif`; return pen.measureText(t).width; };
   // Moves things apart just enough to keep them in order, clear of each other and inside the graph, as near as possible to where they belong.
   const spread = (at, w, gap) => {
@@ -223,24 +223,29 @@ function chart(el, o) {
     // even when alternating labels move to another row on a narrow chart.
     const br = ev.map((e, i) => i).filter(i => ev[i].nth);
     const labelFor = i => ev[i].chartLabel || ev[i].mark;
-    const size = (of, p, f, g) => {
-      const w = of.map(i => Math.ceil(wide(labelFor(i), f)) + 2 * p);
-      return {of, w, f, g, all: w.reduce((n, v) => n + v + g, -g)};
+    // Each lower row reserves a narrow lane for every stem coming from above.
+    // Place the lanes in date order so stems cannot cross or enter a different label.
+    const rowSize = (n, r, padding, f, g) => {
+      const of = br.filter((_, k) => k % n <= r), w = of.map(i =>
+        br.indexOf(i) % n === r ? Math.ceil(wide(labelFor(i), f)) + 2 * padding : 8);
+      return {of, w, f, g, fits: w.reduce((a, b) => a + b + g, -g) <= W};
     };
     let nameRows = [];
     for (let n = 1; n <= br.length; n++) {
-      nameRows = Array.from({length:n}, (_, r) => br.filter((_, k) => k % n === r)).map(of =>
-        [[8, 12, 6], [5, 11.5, 4], [4, 10.5, 3]].map(z => size(of, ...z)).find(row => row.all <= W) || size(of, 4, 10.5, 3));
-      if (nameRows.every(row => row.all <= W)) break;
+      nameRows = Array.from({length:n}, (_, r) => [[8, 12, 6], [5, 11.5, 4], [4, 10.5, 3]]
+        .map(z => rowSize(n, r, ...z)).find(row => row.fits));
+      if (nameRows.every(Boolean)) break;
     }
-    NAMES = nameRows.length ? nameRows.length * 22 - 2 : 0; ICONS = NAMES + (named ? 14 : 11); STEM = ICONS + 11; TOP = STEM + 8;
+    const rowHeight = 25;
+    NAMES = nameRows.length ? (nameRows.length - 1) * rowHeight + 20 : 0;
+    ICONS = NAMES + (named ? 28 : 11); STEM = ICONS + 11; TOP = STEM + 8;
     const yb = TOP + plotH, H = yb + 20;
     // Each unit has a range of its own, so followers never flatten dollars. On the tens scale every step up is ten times the last, and a zero sits on the bottom line.
     const unit = r => r.unit || r.label, span = {}; o.series.forEach(r => { (span[unit(r)] ||= {v: []}).v.push(...r.points.map(p => p.v)); });
     // Each further unit tops out a little lower, so two lines never end on the same spot.
     Object.values(span).forEach((u, k) => u.top = plotH - 8 - 11 * k);
     for (const u of Object.values(span)) { const l = Math.log10(Math.min(...u.v.filter(v => v > 0))); u.max = Math.max(...u.v); u.lo = Math.floor(l + 1e-9) - (u.v.some(v => v <= 0) && l % 1 < 1e-9 ? 1 : 0); u.hi = Math.max(u.lo + 1, Math.log10(u.max)); }
-    const yOf = (v, r) => { const u = span[unit(r)]; return yb - u.top * (tens ? (v > 0 ? Math.max(0, (Math.log10(v) - u.lo) / (u.hi - u.lo)) : 0) : v / u.max); };
+    yOf = (v, r) => { const u = span[unit(r)]; return yb - u.top * (tens ? (v > 0 ? Math.max(0, (Math.log10(v) - u.lo) / (u.hi - u.lo)) : 0) : v / u.max); };
     // The scale down the side only means something when everything is counted in the same thing.
     const one = tens && Object.keys(span).length === 1, up0 = one && Object.values(span)[0].lo, up1 = one && Object.values(span)[0].hi;
     const steps = []; if (one) { const n = Math.ceil((up1 - up0) / 4); for (let k = Math.floor(up1 + 1e-9); k > up0; k -= n) steps.unshift(k); }
@@ -279,25 +284,59 @@ function chart(el, o) {
     const step = Math.min(23, (W - 2) / ev.length), scale = Math.min(1, step / 21);
     xs = ev.map(e => x(e.t)); pos = spread(xs, ev.map(() => 20 * scale), step - 20 * scale); names = [];
     if (named) {
-      names = nameRows.flatMap((z, row) => { const at = spread(z.of.map(i => pos[i]), z.w, z.g); return z.of.map((i, k) => ({i, l: at[k] - z.w[k] / 2, r: at[k] + z.w[k] / 2, f: z.f, y: row * 22})); });
+      const stems = new Map();
+      for (let r = nameRows.length - 1; r >= 0; r--) {
+        const {of, w, f, g} = nameRows[r], y = r * rowHeight;
+        const at = spread(of.map(i => stems.get(i)?.x ?? pos[i]), w, g);
+        of.forEach((i, k) => {
+          const l = at[k] - w[k] / 2, right = l + w[k];
+          const tail = stems.get(i) || {x: pos[i], path: `L${pos[i]} ${ICONS - 9}`};
+          if (br.indexOf(i) % nameRows.length === r) {
+            const start = Math.max(l + 6, Math.min(right - 6, tail.x));
+            names.push({i, l, r: right, f, y, path: `M${start} ${y + 19}V${y + 21}${tail.path}`});
+          } else {
+            stems.set(i, {x: at[k], path: `L${at[k]} ${y - 1}V${y + 21}${tail.path}`});
+          }
+        });
+      }
       // The grind and the result get a quiet name too, where that leaves the breaks alone.
-      ev.forEach((e, i) => { if (!e.mark || e.nth) return; const w = wide(e.mark, 12) + 16, l = Math.max(0, Math.min(W - w, pos[i] - w / 2)); if (names.every(q => q.y || l > q.r + 8 || l + w < q.l - 8)) names.push({i, l, r: l + w, f: 12, q: true, y: 0}); });
+      ev.forEach((e, i) => { if (nameRows.length > 1 || !e.mark || e.nth) return; const w = wide(e.mark, 12) + 16, l = Math.max(0, Math.min(W - w, pos[i] - w / 2)); if (names.every(q => q.y || l > q.r + 8 || l + w < q.l - 8)) names.push({i, l, r: l + w, f: 12, q: true, y: 0}); });
     }
     ev.forEach((e, i) => s += `<path class="ev${e.nth ? ' bk' : ''}${e.main ? ' mn' : ''}" data-e="${i}" d="M${pos[i].toFixed(1)} ${STEM}L${xs[i].toFixed(1)} ${TOP}V${yb}"/>`);
-    names.forEach(q => s += `<path class="ev${q.q ? '' : ' bk'}" data-e="${q.i}" d="M${Math.max(q.l + 8, Math.min(q.r - 8, pos[q.i])).toFixed(1)} ${q.y + 19}L${pos[q.i].toFixed(1)} ${ICONS - 9}"/><g class="tg${q.q ? ' q' : ''}" data-e="${q.i}"><rect x="${q.l.toFixed(1)}" y="${q.y}" width="${(q.r - q.l).toFixed(1)}" height="20" rx="6"/><text text-anchor="middle" x="${((q.l + q.r) / 2).toFixed(1)}" y="${q.y + 14}" style="font-size:${q.f}px">${html(labelFor(q.i))}</text></g>`);
+    names.sort((a, b) => a.i - b.i); // Preserve chronological reading order after packing multiple rows.
+    names.forEach(q => s += `<path class="ev leader${q.q ? '' : ' bk'}" data-e="${q.i}" d="${q.path || `M${Math.max(q.l + 8, Math.min(q.r - 8, pos[q.i]))} ${q.y + 19}V${q.y + 21}L${pos[q.i]} ${ICONS - 9}`}"/><g class="tg${q.q ? ' q' : ''}" data-e="${q.i}"><rect x="${q.l.toFixed(1)}" y="${q.y}" width="${(q.r - q.l).toFixed(1)}" height="20" rx="6"/><text text-anchor="middle" x="${((q.l + q.r) / 2).toFixed(1)}" y="${q.y + 14}" style="font-size:${q.f}px">${html(labelFor(q.i))}</text></g>`);
     ev.forEach((e, i) => s += `<g class="ic${e.nth ? ' bk' : ''}" data-e="${i}" transform="translate(${pos[i].toFixed(1)} ${ICONS}) scale(${scale})">${e.nth ? '<circle class="bc" r="10"/>' : ''}<g transform="translate(-6.5 -6.5) scale(.5417)">${ICON[e.type || 'dot']}</g></g>`);
     o.series.forEach((r, i) => {
-      const pt = r.points.map(p => [+x(D(p.d)).toFixed(1), +yOf(p.v, r).toFixed(1)]);
-      lines[i] = r.points.map((p, k) => ({d: p.d, t: D(p.d), v: p.v, add: p.add, x: pt[k][0], y: pt[k][1]}));
-      // A running total stays flat and steps up on the day of each amount.
-      if (r.total) { const d = `M${pt[0][0]} ${r.fromBreak ? pt[0][1] : yb}` + pt.map(p => `H${p[0]}V${p[1]}`).join('') + `H${x(b).toFixed(1)}`, z = [x(b).toFixed(1), pt.at(-1)[1]]; s += `<path class="hl" d="${d}"/><path class="l l${i}" d="${d}"/><circle class="hd" cx="${z[0]}" cy="${z[1]}" r="5.5"/><circle class="d${i}" cx="${z[0]}" cy="${z[1]}" r="3.75"/>`; return; }
-      if (r.dots) { pt.forEach(p => s += `<circle class="hd" cx="${p[0]}" cy="${p[1]}" r="5.5"/><circle class="d${i}" cx="${p[0]}" cy="${p[1]}" r="3.75"/>`); return; }
-      s += `<path class="hl" d="M${pt.map(p => p.join(' ')).join('L')}"/>`;
-      // A long gap between two known numbers is dotted, because nobody knows what happened in between.
-      let run = [pt[0]]; const flush = () => { if (run.length > 1) s += `<path class="l l${i}" d="M${run.map(p => p.join(' ')).join('L')}"/>`; };
-      for (let k = 1; k < pt.length; k++) if (lines[i][k].t - lines[i][k - 1].t > 90 * DAY || pt[k][0] - pt[k - 1][0] > W / 5) { flush(); s += `<path class="l gap l${i}" d="M${pt[k - 1].join(' ')}L${pt[k].join(' ')}"/>`; run = [pt[k]]; } else run.push(pt[k]);
-      flush(); if (pt.length <= 24) pt.forEach(p => s += `<circle class="d${i}" cx="${p[0]}" cy="${p[1]}" r="2.25"/>`);
-      const z = pt.at(-1); s += `<circle class="hd" cx="${z[0]}" cy="${z[1]}" r="5.5"/><circle class="d${i}" cx="${z[0]}" cy="${z[1]}" r="3.75"/>`;
+      const points = lines[i] = r.points.map(p => ({...p, t: D(p.d), x: x(D(p.d)), y: yOf(p.v, r)}));
+      const xy = p => p.x.toFixed(2) + ' ' + p.y.toFixed(2);
+      // A straight segment in raw values is curved on a logarithmic chart.
+      // Subdivide until the path and the interpolated marker agree to a fraction of a pixel.
+      const segment = (a, b, depth = 0) => {
+        if (tens && depth < 14) {
+          const mid = {x: (a.x + b.x) / 2, v: (a.v + b.v) / 2};
+          mid.y = yOf(mid.v, r);
+          if (Math.abs(mid.y - (a.y + b.y) / 2) > .15) return segment(a, mid, depth + 1) + segment(mid, b, depth + 1);
+        }
+        return 'L' + xy(b);
+      };
+      let solid = '', sparse = '';
+      for (let k = 1; k < points.length; k++) {
+        const a = points[k - 1], b = points[k];
+        if (b.gapBefore) continue;
+        const start = 'M' + xy(a);
+        if (r.total) solid += start + 'H' + b.x.toFixed(2) + 'V' + b.y.toFixed(2);
+        else if (b.t - a.t > 90 * DAY || b.x - a.x > W / 5) sparse += start + segment(a, b);
+        else solid += start + segment(a, b);
+      }
+      s += `<path class="hl" d="${solid}${sparse}"/>`;
+      if (solid) s += `<path class="l l${i}" d="${solid}"/>`;
+      if (sparse) s += `<path class="l gap l${i}" d="${sparse}"/>`;
+      points.forEach((q, k) => {
+        if (r.total && q.add == null) return;
+        const at = `cx="${q.x.toFixed(2)}" cy="${q.y.toFixed(2)}"`;
+        if (k === points.length - 1) s += `<circle class="hd" ${at} r="5.5"/><circle class="d${i}" ${at} r="3.75"/>`;
+        else if (points.length <= 24 || q.gapBefore || points[k + 1].gapBefore) s += `<circle class="d${i}" ${at} r="2.25"/>`;
+      });
     });
     s += `<path class="gd"/>` + o.series.map((r, i) => `<circle class="dt d${i}" r="4.5" style="display:none"/>`).join('');
     pw.innerHTML = `<svg class="plot" tabindex="0" role="group" aria-label="Graph. The left and right arrows move between moments, and Enter opens one in the timeline." width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg><div class="fl" role="status" hidden></div>`;
@@ -306,64 +345,43 @@ function chart(el, o) {
   const mark = i => $$('[data-e]', pw).forEach(n => n.classList.toggle('on', +n.dataset.e === i));
   addEventListener('step', x => mark(ev.findIndex(e => e.id === x.detail)));
 
-  function firstReading(q, s) {
-    return num(q.v, s) + (q.d.length === 10 ? ' by ' : ' in ') + when(q.d);
-  }
-  // A marker and the Numbers table must tell the same story at every width.
-  // Between observations, show the last reported amount with its actual date.
-  function reading(k, t, date) {
-    const s = o.series[k], p = lines[k];
-    const q = p.findLast(q => q.t <= t);
-    if (!q) return null;
-    if (s.total) {
-      if (q.add == null && (q.t === t || !q.v)) return {text: 'Never made public'};
-      const note = q.t === t && q.add > 1 && q.v > q.add ? num(q.add, s) + ' of it new' : '';
-      const asOf = q.t === t ? '' : ' as of ' + when(q.d);
-      return {y: q.y, text: num(q.v, s) + asOf, note};
-    }
-    const stamp = new Date(t).toISOString().slice(0, 10), same = q.d === (date || stamp);
-    if (!stamp.startsWith(q.d) && t > p.at(-1).t) return null;
-    const suffix = same ? '' : (q.d.length === 10 ? ' on ' : ' in ') + when(q.d);
-    return {x: q.x, y: q.y, text: bare(s) ? '' : num(q.v, s) + suffix, point: q};
-  }
-  // Compare only real readings near the break, and stop before the next break.
-  function moved(k, e) {
-    const s = o.series[k], p = lines[k], {t, date} = ev[e];
-    // Describe the later observation in words. Nothing is plotted at the break
-    // until there is an actual reading. Highlight the real point at its own date.
-    if (s.fromBreak === date) {
-      const q = p[0];
-      return {x: q.x, y: q.y, text: firstReading(q, s), note: 'No figure for ' + when(date) + '.'};
-    }
-    const at = reading(k, t, date);
-    if (!at?.point) return at;
-    const end = ev.slice(e + 1).find(m => m.nth)?.t ?? Infinity;
-    const off = q => (q.t - t) / DAY;
-    const next = p.filter(q => off(q) > 0 && off(q) <= 90 && q.t + (bare(s) ? 6 * DAY : 0) < end);
-    const then = next.sort((a, b) => Math.abs(off(a) - 30) - Math.abs(off(b) - 30))[0];
-    if (!then) return at;
-    if (bare(s)) {
-      const week = p.findLast(q => q.t + 6 * DAY <= t);
-      return {...at, text: week ? times(week.v, then.v, later(off(then))) : ''};
-    }
-    const was = at.point;
-    if (ev[e].date.length < 10 || was.d.length < 10 || then.d.length < 10 || t - was.t > 7 * DAY) return at;
-    if (num(was.v, s) === num(then.v, s) || Math.max(was.v, then.v) < 1.2 * Math.min(was.v, then.v)) return at;
-    return {...at, text: at.text + ', then ' + num(then.v, s) + ' on ' + when(then.d)};
+  // One selected day for every line, regardless of whether it came from an
+  // event, a pointer, a drag, or the keyboard. Only join observations in range.
+  function reading(k, t) {
+    const p = lines[k], s = o.series[k];
+    const i = p.findLastIndex(q => q.t <= t), a = p[i], b = p[i + 1];
+    if (!a || t > p.at(-1).t || (t !== a.t && b?.gapBefore)) return null;
+    if (s.total && a.add == null) return null;
+    if (a.t === t || s.total) return {v: a.v, y: a.y};
+    const v = a.v + (b.v - a.v) * (t - a.t) / (b.t - a.t);
+    return {v, y: yOf(v, s), estimate: true};
   }
   function show(X, e = -1) {
-    let t, x, date;
-    if (e >= 0) { x = xs[e]; t = ev[e].t; act = e; }
+    let t, date;
+    if (e >= 0) { t = ev[e].t; date = ev[e].date; act = e; }
     else {
-      const q = lines.flat().reduce((m, q) => Math.abs(q.x - X) < Math.abs(m.x - X) ? q : m);
-      if (Math.abs(q.x - X) <= 4) { x = q.x; t = q.t; date = when(q.d); }
-      else { x = Math.min(Math.max(X, xOf(t0)), xOf(t1)); t = tOf(x); if (cut(t)) return hide(); const d = new Date(t); date = `${M[d.getUTCMonth()]} ${t1 - t0 > 12 * YR ? '' : d.getUTCDate() + ', '}${d.getUTCFullYear()}`; }
+      const q = lines.flat().reduce((best, p) => Math.abs(p.x - X) < Math.abs(best.x - X) ? p : best);
+      // WebKit rounds pointer coordinates down to a whole pixel.
+      if (Math.abs(q.x - X) <= 1.25) { t = q.t; date = q.d; }
+      else {
+        if (X < xOf(t0) || X > xOf(t1)) return hide();
+        const instant = tOf(X);
+        if (cut(instant)) return hide();
+        t = Math.round(instant / DAY) * DAY;
+        date = new Date(t).toISOString().slice(0, 10);
+      }
     }
-    const got = o.series.map((s, k) => ev[e]?.nth ? moved(k, e) : reading(k, t, ev[e]?.date));
-    if (e < 0 && !got.some(g => g?.text)) return hide();
+    const x = xOf(t), got = o.series.map((s, k) => reading(k, t));
     guide.setAttribute('d', e >= 0 ? '' : `M${x} ${TOP}V${bot}`); mark(e);
-    dots.forEach((c, k) => { c.style.display = got[k]?.y != null ? '' : 'none'; if (got[k]?.y != null) { c.setAttribute('cx', got[k].x ?? x); c.setAttribute('cy', got[k].y); } });
-    fl.innerHTML = `${e >= 0 ? about(ev[e]) : `<time>${date}</time>`}${got.map((g, k) => g?.text ? `<div class="v"><i class="k${k}"></i><div><span>${curly(o.series[k].label)}</span><b>${g.text}</b></div></div>${g.note ? `<div class="vn">${g.note}</div>` : ''}` : '').join('')}`;
+    dots.forEach((c, k) => {
+      c.style.display = got[k] ? '' : 'none';
+      if (got[k]) { c.setAttribute('cx', x); c.setAttribute('cy', got[k].y); }
+    });
+    fl.innerHTML = (e >= 0 ? about(ev[e]) : `<time>${when(date)}</time>`) + got.map((g, k) => {
+      const s = o.series[k], value = g ? (g.estimate ? '≈' : '') + compact(g.v, s) : '—';
+      return `<div class="v"><i class="k${k}"></i><div><span>${curly(s.label)}</span><b>${html(value)}</b></div></div>`;
+    }).join('');
+    $('time', fl).dateTime = date;
     fl.classList.remove('tap', 'un'); fl.hidden = false;
     // Values sit across from their labels. If one doesn't fit there, they all go under, from the same left edge.
     if ([...fl.querySelectorAll('.v b')].some(b => b.offsetTop > b.previousElementSibling.offsetTop + 4)) fl.classList.add('un');
@@ -372,28 +390,42 @@ function chart(el, o) {
     const w = fl.offsetWidth, h = fl.offsetHeight, left = Math.max(0, Math.min(W - w, x - w / 2));
     const top = pw.getBoundingClientRect().top, room = innerHeight - top - 8;
     // Choose the side by the plot's position, not each title's changing height.
-    const above = room < 260 && top > innerHeight / 2;
-    const y = Math.max(56 - top, Math.min(above ? -h - 8 : TOP, room - h));
+    const below = pw.clientHeight + 6;
+    const anchor = room >= below + 240 ? below : top >= 304 ? -h - 8 : TOP;
+    const y = Math.max(56 - top, Math.min(anchor, room - h));
     fl.style.transform = `translate(${Math.round(left)}px,${Math.round(y)}px)`;
   }
   function hide() { act = main; fl.hidden = true; guide.setAttribute('d', ''); dots.forEach(c => c.style.display = 'none'); mark(-1); }
   function wire(svg) {
     // WebKit can follow a touch pointerdown with a click marked as mouse.
     // The original pointer determines whether the reader has seen the popup.
-    let tapped = -1, touch = false, again = false;
+    let tapped = -1, touch = false, again = false, start = null, dragged = false;
     const near = e => {
-      const r = svg.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top, mouse = e.pointerType === 'mouse';
+      const r = svg.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top;
       if (named && Y < NAMES + 2) { const q = names.find(q => X > q.l - 3 && X < q.r + 3 && Y >= q.y - 1 && Y < q.y + 22); if (q) return {X, Y, i: q.i}; }
-      const top = Y < STEM + 6, at = top ? pos : xs, i = at.reduce((b, x, i) => Math.abs(x - X) < Math.abs(at[b] - X) ? i : b, 0);
-      return {X, Y, i: Math.abs(at[i] - X) <= (top ? 12 : mouse ? 7 : 10) ? i : -1};
+      if (Y >= STEM + 6) return {X, i: -1};
+      const i = pos.reduce((b, x, i) => Math.abs(x - X) < Math.abs(pos[b] - X) ? i : b, 0);
+      return {X, i: Math.abs(pos[i] - X) <= 12 ? i : -1};
     };
     const move = e => { const n = near(e); show(n.X, n.i); svg.style.cursor = n.i >= 0 ? 'pointer' : ''; return n; };
     svg.onfocus = () => { if (fl.hidden && svg.matches(':focus-visible')) show(0, act); };
-    svg.onpointermove = move;
-    svg.onpointerdown = e => { const was = fl.hidden ? -1 : tapped; touch = e.pointerType !== 'mouse'; tapped = move(e).i; again = touch && was >= 0 && was === tapped; };
-    svg.onpointerleave = e => { if (!touch && e.pointerType === 'mouse') hide(); }; svg.onpointercancel = hide; svg.onblur = hide;
+    svg.onpointermove = e => {
+      if (start !== null && Math.abs(e.clientX - start) >= 3) dragged = true;
+      if (dragged && start !== null) show(e.clientX - svg.getBoundingClientRect().left);
+      else move(e);
+    };
+    svg.onpointerdown = e => {
+      start = e.clientX; dragged = false;
+      if (e.isTrusted) svg.setPointerCapture(e.pointerId);
+      const was = fl.hidden ? -1 : tapped;
+      touch = e.pointerType !== 'mouse'; tapped = move(e).i;
+      again = touch && was >= 0 && was === tapped;
+    };
+    svg.onpointerup = () => { start = null; };
+    svg.onpointerleave = e => { if (e.pointerType === 'mouse' && start === null) hide(); };
+    svg.onpointercancel = () => { start = null; hide(); }; svg.onblur = hide;
     // A mouse has already seen the detail, so a click opens the moment. A finger sees it on the first tap, and opens it with a second or by tapping the detail.
-    svg.onclick = e => { const n = near(e); if (n.i < 0) return; if (!touch || again) { hide(); jump(ev[n.i].id); } else fl.classList.add('tap'); };
+    svg.onclick = e => { if (dragged) return; const n = near(e); if (n.i < 0) return; if (!touch || again) { hide(); jump(ev[n.i].id); } else fl.classList.add('tap'); };
     fl.onmousedown = e => e.preventDefault();
     fl.onclick = () => { const id = ev[act].id; hide(); jump(id); };
     svg.onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); act = Math.min(ev.length - 1, Math.max(0, act + (fl.hidden ? 0 : d))); show(0, act); } else if (e.key === 'Enter') { e.preventDefault(); const id = ev[act].id; jump(id); $(`#${CSS.escape(id)} button.mr`)?.focus({preventScroll: true}); } else if (e.key === 'Escape' && !fl.hidden && (svg.matches(':focus-visible') || document.documentElement.classList.contains('kb'))) { hide(); e.stopPropagation(); } };
