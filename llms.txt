@@ -15,7 +15,7 @@
 - [Humane](https://breaks.dthree.me/humane/): How did Humane raise $230 million from 2020 to 2023, before the Ai Pin went on sale?
 - [Listen Labs](https://breaks.dthree.me/listen-labs/): How did a startup that uses AI to interview customers sell for about $1.9 billion?
 - [Pieter Levels](https://breaks.dthree.me/pieter-levels/): How did Pieter Levels go from a list of cheap cities to a reported $200,000 a month?
-- [PostHog](https://breaks.dthree.me/posthog/): How did PostHog, an analytics company, reach $100 million in annual recurring revenue while half a million teams used its software for free?
+- [PostHog](https://breaks.dthree.me/posthog/): How did PostHog, an analytics company, reach $100 million in annual recurring revenue while reporting that over half a million teams paid nothing?
 - [shadcn/ui](https://breaks.dthree.me/shadcn-ui/): How did one developer’s free buttons become the default in two AI app builders?
 - [Snaptic](https://breaks.dthree.me/snaptic/): How did a game about a forgotten Wi-Fi password draw nearly $430,000 in Kickstarter pledges?
 - [Substrate](https://breaks.dthree.me/substrate/): How did the founder of a failed sleep tracker company raise over $100 million to make computer chips?
