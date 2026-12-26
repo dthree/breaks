@@ -197,7 +197,10 @@ if (el && data?.series.length) chart(el, data);
 
 function chart(el, o) {
   const ev = o.moments.map(e => ({...e, t: D(e.date)})), main = Math.max(0, ev.findIndex(e => e.main)), tens = o.scale === 'tens', named = ev.some(e => e.nth);
-  const range = s => { if (s.unit === 'popularity') return ''; const a = s.points[0].v, z = s.points.at(-1).v, m = Math.max(...s.points.map(p => p.v)); return m >= 1.5 * z ? `peaked at ${num(m, s)}` : `${num(a, s)} to ${num(z, s)}`; };
+  const range = s => { if (s.unit === 'popularity') return ''; const a = s.points[0].v, z = s.points.at(-1).v, m = Math.max(...s.points.map(p => p.v)); return m >= 1.5 * z ? `highest shown ${num(m, s)}` : `${num(a, s)} to ${num(z, s)}`; };
+  // Calendar placeholders locate an event on the axis. They do not tell us how long a gap lasted.
+  const dates = [...ev.map(e => e.date), ...o.series.flatMap(s => s.points.map(p => p.d))];
+  const ts = dates.map(D).sort((a, b) => a - b), a = ts[0], b = ts.at(-1);
   const notes = o.series.filter(s => s.note || s.fromBreak).map(s => {
     const first = s.points[0];
     const gap = s.fromBreak ? `No reading for ${when(s.fromBreak)}. The first was ${html(full(first.v, s))} on ${when(first.d)}. ` : '';
@@ -251,7 +254,6 @@ function chart(el, o) {
     const one = tens && Object.keys(span).length === 1, up0 = one && Object.values(span)[0].lo, up1 = one && Object.values(span)[0].hi;
     const steps = []; if (one) { const n = Math.ceil((up1 - up0) / 4); for (let k = Math.floor(up1 + 1e-9); k > up0; k -= n) steps.unshift(k); }
     const said = k => 10 ** k >= 1e6 ? num(10 ** k, {}) : (10 ** k).toLocaleString('en-US'), gut = one ? Math.ceil(Math.max(...steps.map(k => said(k).length)) * 6.3) + 12 : 0;
-    const ts = [...ev.map(e => e.t), ...o.series.flatMap(s => s.points.map(p => D(p.d)))].sort((a, b) => a - b), a = ts[0], b = ts.at(-1);
     // Every long stretch with no moment, no number and no line through it is shortened and marked, so the part with the lines gets the room.
     const drawn = o.series.flatMap(s => [D(s.points[0].d), D(s.points.at(-1).d)]), life = Math.max(...drawn) - Math.min(...drawn), cuts = [], inner = W - 22 - gut;
     const CW = n => n ? Math.min(phone ? 66 : 110, .5 * inner / n) : 0, pxOf = () => (inner - CW(cuts.length) * cuts.length) / ((b - a - cuts.reduce((n, c) => n + c[1] - c[0], 0)) || 1);
@@ -276,7 +278,8 @@ function chart(el, o) {
     });
     from = gut; cuts.forEach(c => {
       const e = phone ? 8 : 14, g0 = x(c[0]) + e, g1 = x(c[1]) - e, y = (c[1] - c[0]) / YR, l = y >= 1.5 ? Math.round(y) + ' years' : y >= .16 ? Math.round(y * 12) + ' months' : Math.round(y * 52.2) + ' weeks';
-      s += `<path class="ax" d="M${from} ${yb + .5}H${g0}"/><path class="ax2" d="M${g0 - 2.5} ${yb + 4}l5-8M${g1 - 2.5} ${yb + 4}l5-8"/>${wide(l, 12) + 8 < g1 - g0 ? `<text text-anchor="middle" x="${(g0 + g1) / 2}" y="${yb + 4}">${l}</text>` : ''}`; from = g1;
+      const precise = !dates.some(d => d.length < (y < .16 ? 10 : 7) && c.includes(D(d)));
+      s += `<path class="ax" d="M${from} ${yb + .5}H${g0}"/><path class="ax2" d="M${g0 - 2.5} ${yb + 4}l5-8M${g1 - 2.5} ${yb + 4}l5-8"/>${precise && wide(l, 12) + 8 < g1 - g0 ? `<text text-anchor="middle" x="${(g0 + g1) / 2}" y="${yb + 4}">${l}</text>` : ''}`; from = g1;
     });
     s += `<path class="ax" d="M${from} ${yb + .5}H${W}"/>`;
     // Stems stand on the true date. Icons and names move just enough to be told apart.
