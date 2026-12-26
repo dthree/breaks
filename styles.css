@@ -67,9 +67,20 @@ h1{font-size:22px;line-height:28px;font-weight:650;letter-spacing:-.015em;text-w
 .ca .card-count{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 5px;border-radius:5px;background:var(--s2);font-weight:550;overflow-wrap:anywhere}
 .ca .card-count .i{width:14px;height:14px}
 .ca .breaks .i{color:var(--brk2)}
-.ca:empty{display:none}.cs:has(+.ca:empty){margin-bottom:0}.ca>.cr{flex:1;margin:0;color:inherit}
-.cr{display:flex;align-items:center;gap:10px}.cr i{flex:1;height:4px;border-radius:2px;background:var(--s2)}.cr i b{display:block;height:4px;border-radius:2px;background:var(--t1)}
+.ca:empty{display:none}.cs:has(+.ca:empty){margin-bottom:0}
 .none{color:var(--t2);font-size:15px;padding:20px 0}
+
+/* The first visit. Keep the controls beside the result count on filtered pages. */
+.lh.opening{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:15px 36px;padding-top:24px;margin-bottom:32px}
+.lh.opening>div:first-child{display:contents}
+.lh.opening #lt{grid-column:1/-1;font-size:clamp(40px,3.5vw,48px);font-weight:660;line-height:1.08;letter-spacing:-.035em}
+.lh.opening #li{margin:0;max-width:610px;font-size:18px;line-height:26px;text-wrap:balance}
+@media (max-width:700px){
+ .lh.opening{display:block;padding-top:14px;margin-bottom:16px}
+ .lh.opening #lt{font-size:clamp(30px,8.8vw,38px);line-height:1.1}
+ .lh.opening #li{margin-top:12px;font-size:16px;line-height:23px}
+ .lh.opening .lc{margin-top:22px;flex-direction:row;justify-content:flex-start}
+}
 
 /* subject */
 .sub{max-width:1040px;margin:0 auto}
@@ -89,11 +100,10 @@ h3{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 .owl{margin-top:var(--lg);container:owl/inline-size}.owl>h2{font-size:21px;line-height:28px;font-weight:650;letter-spacing:-.015em;text-wrap:balance}.chart+h2{margin-top:var(--lg)}
 /* Each step points to the same break in the chart and timeline. */
 .steps{
-  --per-row:2;--meter-gap:14px;--gutter:22px;
+  --gutter:22px;
   list-style:none;margin:var(--md) 0 0;padding:0;
   display:grid;gap:var(--sm) var(--gutter);grid-template-columns:minmax(0,1fr);
 }
-.steps:has(.mix div:nth-child(3)):not(:has(.mix div:nth-child(4):last-child)){--per-row:3}
 .steps li{container:step/inline-size;display:grid;position:relative;min-width:0;grid-template-columns:minmax(0,1fr)}
 .steps a{
   --inset:14px;
@@ -107,67 +117,51 @@ h3{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 .steps .step-number{font-size:12.5px;line-height:18px;font-weight:650;color:var(--brk2);padding-left:20px}
 .steps .ic{position:absolute;top:calc(var(--inset) + 2px);left:var(--inset);stroke:var(--brk2)}
 .steps b{font-size:15px;line-height:20px;font-weight:650;text-wrap:balance;margin-top:6px}
-.steps a>span{margin-top:4px;text-wrap:pretty;color:color-mix(in srgb,var(--t1) 55%,var(--t2))}
 .steps .step-tags{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 5px;line-height:20px;font-size:12.5px}
 .steps .step-tags strong{font-weight:500;color:var(--t2);margin-right:2px}
 .steps .step-tags em{max-width:100%;padding:0 7px;border-radius:5px;font-weight:550;font-style:normal;background:var(--s2)}
 .steps .how{position:relative;padding-left:2.6em;margin-top:10px}
 .steps .how strong{position:absolute;left:0;top:0}
-/* The meters describe the cause. Show the gain after both, on a separate line. */
-.steps .gained{order:1;margin-top:12px;border-top:1px solid var(--line2);padding-top:10px}
+/* Keep the gain on the same baseline across neighboring cards. */
+.steps .gained{margin-top:10px;border-top:1px solid var(--line2);padding-top:9px}
 .steps .gained em{background:color-mix(in srgb,var(--brk) 12%,var(--s1))}
-/* Keep one scale across all cards. Two columns for four estimates,
-   three for three or five. Wrap before the longest label stops fitting. */
-.steps .mix{
-  display:grid;gap:var(--sm) var(--meter-gap);min-width:0;
-  padding-top:10px;font-size:12.5px;
-  grid-template-columns:repeat(auto-fill,minmax(max(5.7em,(100% + var(--meter-gap))/var(--per-row) - var(--meter-gap)),1fr));
-}
-.steps .mix div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 2px}
-.steps .mix u{grid-column:1/-1;text-decoration:none;color:var(--t2);font-weight:500;line-height:18px}
-.steps .mix s{height:5px;border-radius:1.5px;background:color-mix(in srgb,var(--t1) 16%,var(--bg))}
-.steps .mix s.on{background:color-mix(in srgb,var(--t2) 88%,var(--t1))}
 @media (forced-colors:active){
   .steps a{outline:1px solid LinkText}
-  .steps .mix s{forced-color-adjust:none;border:1px solid CanvasText;background:Canvas}
-  .steps .mix s.on{background:CanvasText}
 }
 @container owl (width < 300px) or (860px <= width < 944px){
-  .steps{--gutter:16px;--meter-gap:var(--sm)}
+  .steps{--gutter:16px}
   .steps a{--inset:12px}
 }
 @container step (width < 320px){
   .steps .gained:has(em+em) strong{flex-basis:100%}
 }
-/* Stacked and single wide cards put the tags beside the evidence. */
+/* A wide standalone card pairs its event with the tags to the right. */
 @container step (width >= 540px){
+  .steps a{display:grid;grid-template-columns:minmax(0,1fr) min(48%,350px);grid-template-rows:auto 1fr;column-gap:24px}
+  .steps .step-number{grid-area:1/1;align-self:start}
+  .steps b{grid-area:1/1/3;align-self:start;margin-top:24px}
+  .steps .how{grid-area:1/2;align-self:start;margin-top:0}
+  .steps .gained{grid-area:2/2;margin-top:7px;padding-top:7px}
   .steps .gained:has(em+em) strong{flex-basis:100%}
-  .steps a{display:grid;grid-template-columns:minmax(0,1fr) min(46%,310px);column-gap:24px}
-  .steps .step-number{grid-area:1/1}
-  .steps b{grid-area:2/1}
-  .steps a>span{grid-area:3/1/5}
-  .steps .how{grid-area:1/2/3;margin:0;align-self:center}
-  .steps .mix{grid-area:3/2;padding-top:5px;align-self:start}
-  .steps .gained{grid-area:4/2;align-self:start}
-  .steps a:not(:has(.how,.mix)) .gained{grid-area:1/2/5;align-self:center;margin:0;padding:0;border:none}
+  .steps b+.gained{grid-area:1/2/3;align-self:center;margin:0;padding:0;border:none}
 }
 @container owl (width >= 860px){
   .steps:has(li:nth-child(3),.gained em+em) .gained strong{flex-basis:100%}
-  .steps:has(li+li) .mix,.steps:has(li+li) a:not(:has(.mix)) .gained{margin-top:auto}
-  .steps:has(li+li) a:not(:has(.mix))>:is(span,.how):has(+.gained){margin-bottom:12px}
+  .steps:has(li+li) .gained{margin-top:auto}
+  .steps:has(li+li) :is(b,.how):has(+.gained){margin-bottom:10px}
   .steps{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
   .steps li+li:before{
     content:"";position:absolute;left:calc(var(--gutter)/-2 - 5px);top:50%;width:6px;height:6px;
     margin-top:-3px;border:solid var(--t3);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);opacity:.85;
   }
-  /* The first meter stays aligned even when the next card needs two rows. */
-  .steps:has(.mix div:nth-child(4)) .mix{grid-template-rows:repeat(2,1fr)}
-  .steps:has(li:nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
-  .steps:has(li:nth-child(5)) li+li:before{display:none}
-  /* With four adjacent cards only two meters fit across. */
-  @container step (width < 260px){
-    .steps:has(.mix div:nth-child(3)) .mix{grid-template-rows:repeat(2,1fr)}
-    .steps:has(.mix div:nth-child(5)) .mix{grid-template-rows:repeat(3,1fr)}
+  .steps:has(li:nth-child(5)){--gutter:12px}
+  .steps:has(li:nth-child(5)) a{--inset:10px}
+  .steps:has(li:nth-child(5)) .how{padding:0}
+  .steps:has(li:nth-child(5)) .how strong{position:static;flex-basis:100%}
+  .steps:has(li:nth-child(6)){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .steps:has(li:nth-child(6)) li+li:before{display:none}
+  @container step (width < 180px){
+    .steps .step-tags em{padding-inline:5px;font-size:12px}
   }
 }
 .m.lit>h3>.mr{background:var(--s1)}.m.gold.lit{box-shadow:inset 0 0 0 1px var(--brk)}
@@ -194,32 +188,23 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .gold .mr{position:relative;min-height:44px;padding:9px 26px 8px 0;border-radius:6px;background:none!important}
 .gold .mr .ar{position:absolute;right:0;top:12px;width:17px;height:17px;margin:0;color:var(--t2)}
 .gold .mr:is(:hover,:focus-visible) .ar{color:var(--t1)}
-.gold .mr b{font-weight:640;font-size:19px;line-height:25px;letter-spacing:-.012em;margin-top:-1px;text-wrap:balance}
-.gold .mx .in>.bq:first-child{margin-top:10px}.gold .mx .bt,.bq+.bt,.bt+.bq{padding-top:var(--md)}
-/* What exactly happened. It has no label, and it's the first thing under a break's title. */
+.gold .mx .bt,.bq+.bt,.bt+.bq{padding-top:var(--md)}
+/* The event opens the longer account of each break. */
 .evn{max-width:var(--tx);font-size:16px;line-height:24px;font-weight:450;color:var(--t1);text-wrap:pretty}.evn+.bq{margin-top:12px}
 .bq{max-width:var(--tx);font-size:15px;line-height:23px}.bq dt{color:var(--t2);font-size:13px;line-height:18px;margin-bottom:3px}.bq dd+dt{margin-top:12px}.bq dd>div+div{margin-top:var(--sm)}.bq p{display:inline}
 .tag{display:inline-block;margin-right:9px;padding:0 8px;border-radius:6px;background:var(--s2);font-size:13px;line-height:21px;font-weight:550;white-space:nowrap}.tag:hover{background:var(--line2)}.gold .tag{background:color-mix(in oklab,var(--t1) 11%,transparent)}.gold .tag:hover{background:color-mix(in oklab,var(--t1) 18%,transparent)}
-/* Compact main break. Reuse the date and ordinal columns for short labels. */
-.gold>.brief{padding-bottom:14px;overflow-wrap:anywhere}
-.gold>.brief .bq{margin-top:2px;font-size:14.5px;line-height:21px;text-wrap:pretty}
-.brief .bq dt{margin-bottom:1px;font-weight:550}
-.brief .bq dd+dt{margin-top:8px}
-@container owl (width >= 620px){
-  .gold>.brief{padding-left:34px}
-  .brief .bq{display:grid;grid-template-columns:166px minmax(0,1fr);max-width:calc(var(--tx) + 186px);gap:6px 20px}
-  .brief .bq dt,.brief .bq dd+dt{margin:0;line-height:21px;text-wrap:balance}
-}
+/* Both accounts use the same text column and rhythm. The header inherits .mr. */
+.gold>.brief{padding-bottom:14px}
+.gold .bq,.gold .evn,.gold .bt{font-size:14px;line-height:21px;overflow-wrap:anywhere;text-wrap:pretty}
+.gold .bq dt{margin:0 0 1px;font-weight:550}
+.gold .bq dd+dt{margin-top:9px}
 /* The text runs beside the picture, then under it. */
 .fig.bm{float:right;width:var(--w);margin:0 0 2px 32px}
 .allsrc{font-size:14px;color:var(--t2)}.allsrc:hover{color:var(--t1)}
-.rate{margin-top:var(--lg);max-width:420px}
-.rate p{margin-top:8px;font-size:13px;line-height:18px;color:var(--t3)}
-.rr{display:grid;grid-template-columns:102px 1fr 24px;gap:12px;align-items:center;height:27px;color:var(--t2)}.rr:first-of-type{margin-top:8px}.rr i{height:4px;border-radius:2px;background:var(--s2)}.rr i b{display:block;height:4px;border-radius:2px;background:var(--t1)}.rr em{font-style:normal;text-align:right;color:var(--t1)}
 .gold .bm{margin-top:1px}
 /* Too narrow for a tag column: the date and tag share a line, and every title starts on the next one. */
 @container owl (max-width:899px){
- .owl>*{--x:34px}.mr{grid-template-columns:22px 66px minmax(0,1fr);gap:1px 12px}.tk{display:flex;flex-wrap:wrap;gap:0 8px;height:auto}.tk em{margin:0;line-height:21px}.mr b{grid-column:2/4;grid-row:2}.gold .mr{padding-right:0}.gold .mr .tk{padding-right:26px}.gold .mr b{margin-top:4px}
+ .owl>*{--x:34px}.mr{grid-template-columns:22px 66px minmax(0,1fr);gap:1px 12px}.tk{display:flex;flex-wrap:wrap;gap:0 8px;height:auto}.tk em{margin:0;line-height:21px}.mr b{grid-column:2/4;grid-row:2}.gold .mr{padding-right:0}.gold .mr .tk{padding-right:26px}
 }
 
 /* chart */
@@ -284,11 +269,14 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
  .mr{grid-template-columns:22px 62px minmax(0,1fr);gap:1px 10px;font-size:15px;line-height:21px}.mr time{font-size:13px;line-height:22px}
  .md .fig{min-width:clamp(120px,110px*var(--r),200px)}
  /* The panel's picture comes right after the sentence it belongs to. */
- .m.gold{padding-bottom:16px}.gold>.mx:not([hidden]){display:flex;flex-direction:column}.gold .mx .in{display:contents}.gold .mx .in>*,.gold .mx .bq>*{order:3;margin-left:var(--x)}.gold .mx .bq{display:contents}.gold .mx .in>.evn{order:1}.gold .mx .bq>dt:first-child{margin-top:12px}.fig.bm{order:2;float:none;width:auto;margin:12px 0 0 var(--x)}.fig.bm .mb{width:min(100%,190px*var(--r))}
+ .m.gold{padding-bottom:16px}.gold>.mx:not([hidden]){display:flex;flex-direction:column}.gold .mx .in{display:contents}.gold .mx .in>*,.gold .mx .bq>*{order:3;margin-left:var(--x)}.gold .mx .bq{display:contents}.gold .mx .bq>:nth-child(-n+2){order:1}.gold .bq,.gold .evn,.gold .bt{font-size:15px;line-height:22px}.fig.bm{order:2;float:none;width:auto;margin:12px 0 0 var(--x)}.fig.bm .mb{width:min(100%,190px*var(--r))}
  .lg{display:block;padding-right:66px}.lg>span{display:block}.lg>.src{padding:8px 0 8px 16px;top:0}.src{padding:8px 4px;margin:-8px 0}
  .sim .grid{grid-template-columns:1fr}
 }
 @media (min-width:540px) and (max-width:700px){.grid,.sim .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:350px){
+ .brand{gap:6px}.fb{gap:4px;padding:0 8px;margin:0 8px 0 0}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* Keep two source pixels per CSS pixel on small timeline stills. */

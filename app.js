@@ -40,14 +40,13 @@ boxes.forEach(b => b.onchange = () => changed());
 
 if (home) {
   const homeTitle = document.title, brand = $('.brand').textContent.trim();
+  const heading = $('#lt'), deck = $('#li'), opening = {h: heading.textContent, p: deck.textContent};
   const ix = json('ix'), grid = $('#grid'), cards = Object.fromEntries($$('.card', grid).map(c => [c.dataset.slug, c])), sort = $('#sort'), T = ix.tags;
-  const ca = Object.fromEntries(Object.entries(cards).map(([k, c]) => [k, $('.ca', c).innerHTML]));
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
   const low = s => s[0].toLowerCase() + s.slice(1), up = s => s[0].toUpperCase() + s.slice(1);
   const words = (t, term, n) => {
-    const base = {h: 'Unfair advantages behind successes in tech', p: `How ${ix.pages.length} people and companies got their big break, and how they used it.`};
     if (term) return {h: `Results for “${term}”`, p: `${n} ${n === 1 ? 'person or company' : 'people and companies'}.`};
-    if (!t.length) return base;
+    if (!t.length) return opening;
     const types = t.filter(x => T[x].g === 'type'), rest = t.filter(x => T[x].g !== 'type');
     const who = types.length ? T[types[0]].plural + (types.length > 1 ? ' who are also ' + list(types.slice(1).map(x => T[x].plural)) : '') : 'people and companies';
     // A reused advantage is a cause here. Keep the direction of the relationship,
@@ -69,14 +68,16 @@ if (home) {
     const t = picked(), term = q.value.trim().toLowerCase(), s = sort.value;
     const hits = ix.pages.filter(p => t.every(x => p.t.includes(x)) && term.split(/\s+/).every(w => p.x.includes(w)));
     const show = new Set(hits.map(p => p.s));
-    [...ix.pages].sort((a, b) => s === 'az' ? a.n.localeCompare(b.n) : s ? (b.r?.[s] ?? -1) - (a.r?.[s] ?? -1) : a.i - b.i).forEach(p => {
+    [...ix.pages].sort((a, b) => s === 'az' ? a.n.localeCompare(b.n) : a.i - b.i).forEach(p => {
       const c = cards[p.s]; c.hidden = !show.has(p.s); grid.append(c);
-      const r = s && s !== 'az' && p.r; $('.ca', c).innerHTML = ca[p.s] + (r ? `<span class="cr">${ix.rate[s]} ${p.r[s]}<i><b style="width:${p.r[s]}%"></b></i></span>` : '');
     });
     boxes.forEach(b => { const n = hits.filter(p => p.t.includes(b.value)).length, l = b.closest('.t'); $('em', l).textContent = n; l.classList.toggle('off', !n && !b.checked); b.disabled = !n && !b.checked; });
     $$('.side .g').forEach(g => { const on = !!$('input:checked', g); g.toggleAttribute('data-picked', on); $('.rs', g).hidden = !on; if (on) g.setAttribute('data-open', ''); });
-    const w = words(t, q.value.trim(), hits.length); $('#lt').textContent = w.h; $('#li').textContent = w.p ?? intro(t, hits);
-    document.title = t.length || term ? `${w.h} | ${brand}` : homeTitle;
+    const w = words(t, q.value.trim(), hits.length), text = w.p ?? intro(t, hits);
+    $('.lh').classList.toggle('opening', w === opening);
+    if (heading.textContent !== w.h) heading.textContent = w.h;
+    if (deck.textContent !== text) deck.textContent = text;
+    document.title = w === opening ? homeTitle : `${w.h} | ${brand}`;
     $$('[data-clear]').forEach(b => b.hidden = b.classList.contains('txt') && !t.length && !term);
     $('#none').hidden = hits.length > 0; $('#none').textContent = term ? `Nothing found for “${q.value.trim()}”.` : '';
     $('[data-show]').textContent = `Show ${hits.length}`; $('.fb span').textContent = t.length ? `Filter (${t.length})` : 'Filter'; fade(); store.set({list: query()});
