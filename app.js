@@ -203,13 +203,7 @@ function chart(el, o) {
   const pw = $('.pw', el), tg = $('.src', el), tb = $('.ntw', el);
   tg.onclick = () => { tb.hidden = !tb.hidden; tg.setAttribute('aria-expanded', !tb.hidden); };
   // From the top down: the break names, the icons, then the lines. Each has its own row, so nothing can sit on top of a name.
-  // When the first observation came later, a small bracket outside the plot
-  // spans just those two dates. Its height encodes no value.
-  const starts = o.series.flatMap((s, k) => {
-    const e = ev.findIndex(m => m.nth && m.date === s.fromBreak);
-    return e < 0 ? [] : [{k, e}];
-  });
-  let NAMES = 0, ICONS, STEM, TOP, leaders = [];
+  let NAMES = 0, ICONS, STEM, TOP;
   let act = main, xs = [], pos = [], names = [], W = 0, lines = [], dots = [], guide, fl, xOf, tOf, cut, t0, t1, bot;
   const pen = document.createElement('canvas').getContext('2d'), wide = (t, px) => { pen.font = `650 ${px}px "Hanken Grotesk",system-ui,sans-serif`; return pen.measureText(t).width; };
   // Moves things apart just enough to keep them in order, clear of each other and inside the graph, as near as possible to where they belong.
@@ -226,8 +220,7 @@ function chart(el, o) {
     const br = ev.map((e, i) => i).filter(i => ev[i].nth), size = (p, f, g, of = br) => { const w = of.map(i => wide(ev[i].nth, f) + 2 * p); return {w, f, p, g, of, all: w.reduce((n, v) => n + v + g, -g)}; };
     const SIZES = [[8, 12, 6], [5, 11.5, 4], [4, 10.5, 3]], fit = of => SIZES.map(z => size(...z, of)).find(q => q.all <= W), single = fit(br);
     const nameRows = !named ? [] : single ? [single] : [0, 1].map(r => br.filter((_, k) => k % 2 === r)).map(of => fit(of) || size(3, 9.5, 2, of));
-    NAMES = nameRows.length ? nameRows.length * 22 - 2 : 0; ICONS = NAMES + (named ? 14 : 11); STEM = ICONS + 11; const rail = STEM + 8;
-    TOP = rail + 22 * starts.length;
+    NAMES = nameRows.length ? nameRows.length * 22 - 2 : 0; ICONS = NAMES + (named ? 14 : 11); STEM = ICONS + 11; TOP = STEM + 8;
     const yb = TOP + plotH, H = yb + 20;
     // Each unit has a range of its own, so followers never flatten dollars. On the tens scale every step up is ten times the last, and a zero sits on the bottom line.
     const unit = r => r.unit || r.label, span = {}; o.series.forEach(r => { (span[unit(r)] ||= {v: []}).v.push(...r.points.map(p => p.v)); });
@@ -277,7 +270,7 @@ function chart(el, o) {
       // The grind and the result get a quiet name too, where that leaves the breaks alone.
       ev.forEach((e, i) => { if (!e.mark || e.nth) return; const w = wide(e.mark, 12) + 16, l = Math.max(0, Math.min(W - w, pos[i] - w / 2)); if (names.every(q => q.y || l > q.r + 8 || l + w < q.l - 8)) names.push({i, l, r: l + w, f: 12, q: true, y: 0}); });
     }
-    ev.forEach((e, i) => s += `<path class="ev${e.nth ? ' bk' : ''}${e.main ? ' mn' : ''}" data-e="${i}" d="M${pos[i].toFixed(1)} ${STEM}L${xs[i].toFixed(1)} ${rail}V${yb}"/>`);
+    ev.forEach((e, i) => s += `<path class="ev${e.nth ? ' bk' : ''}${e.main ? ' mn' : ''}" data-e="${i}" d="M${pos[i].toFixed(1)} ${STEM}L${xs[i].toFixed(1)} ${TOP}V${yb}"/>`);
     names.forEach(q => s += `<path class="ev${q.q ? '' : ' bk'}" data-e="${q.i}" d="M${Math.max(q.l + 8, Math.min(q.r - 8, pos[q.i])).toFixed(1)} ${q.y + 19}L${pos[q.i].toFixed(1)} ${ICONS - 9}"/><g class="tg${q.q ? ' q' : ''}" data-e="${q.i}"><rect x="${q.l.toFixed(1)}" y="${q.y}" width="${(q.r - q.l).toFixed(1)}" height="20" rx="6"/><text text-anchor="middle" x="${((q.l + q.r) / 2).toFixed(1)}" y="${q.y + 14}" style="font-size:${q.f}px">${ev[q.i].mark}</text></g>`);
     ev.forEach((e, i) => s += `<g class="ic${e.nth ? ' bk' : ''}" data-e="${i}" transform="translate(${pos[i].toFixed(1)} ${ICONS}) scale(${scale})">${e.nth ? '<circle class="bc" r="10"/>' : ''}<g transform="translate(-6.5 -6.5) scale(.5417)">${ICON[e.type || 'dot']}</g></g>`);
     o.series.forEach((r, i) => {
@@ -292,22 +285,6 @@ function chart(el, o) {
       for (let k = 1; k < pt.length; k++) if (lines[i][k].t - lines[i][k - 1].t > 90 * DAY || pt[k][0] - pt[k - 1][0] > W / 5) { flush(); s += `<path class="l gap l${i}" d="M${pt[k - 1].join(' ')}L${pt[k].join(' ')}"/>`; run = [pt[k]]; } else run.push(pt[k]);
       flush(); if (pt.length <= 24) pt.forEach(p => s += `<circle class="d${i}" cx="${p[0]}" cy="${p[1]}" r="2.25"/>`);
       const z = pt.at(-1); s += `<circle class="hd" cx="${z[0]}" cy="${z[1]}" r="5.5"/><circle class="d${i}" cx="${z[0]}" cy="${z[1]}" r="3.75"/>`;
-    });
-    leaders = starts.map(({k, e}, row) => {
-      const series = o.series[k], point = lines[k][0], x = point.x, from = xs[e], y = rail + 9 + row * 22;
-      const caption = firstReading(point, series), room = Math.max(from, W - x) - 14;
-      const title = [series.label + ' · ' + caption, caption, num(point.v, series)].find(label => wide(label, 12) < room);
-      const width = title ? wide(title, 12) + 6 : 0, left = W - x >= from ? x + 6 : from - 6 - width;
-      const color = `var(--c${k})`, radius = 3.5;
-      // Hold the open ring above the plotting area. The solid dot, and only that
-      // dot, is a measurement. Even one day can be less than a pixel here.
-      s += `<g class="first-reading" data-e="${e}" data-series="${k}">
-        <path d="M${from} ${y}H${x}V${point.y}" fill="none" stroke="${color}" stroke-width="1.5" stroke-dasharray="2 3"/>
-        <circle cx="${from}" cy="${y}" r="${radius}" fill="var(--bg)" stroke="${color}" stroke-width="1.5"/>
-        <circle cx="${x}" cy="${point.y}" r="4" fill="${color}" stroke="var(--bg)" stroke-width="1.5"/>
-        ${!title ? '' : `<rect x="${left}" y="${y - 9}" width="${width}" height="18" rx="3" fill="var(--bg)"/><text x="${left + 3}" y="${y + 4}" style="fill:var(--t1);font-weight:600">${curly(title)}</text>`}
-      </g>`;
-      return {e, y, x, from, left: Math.min(from, left), right: Math.max(x, left + width)};
     });
     s += `<path class="gd"/>` + o.series.map((r, i) => `<circle class="dt d${i}" r="4.5" style="display:none"/>`).join('');
     pw.innerHTML = `<svg class="plot" tabindex="0" role="group" aria-label="Graph. The left and right arrows move between moments, and Enter opens one in the timeline." width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg><div class="fl" role="status" hidden></div>`;
@@ -338,6 +315,8 @@ function chart(el, o) {
   // Compare only real readings near the break, and stop before the next break.
   function moved(k, e) {
     const s = o.series[k], p = lines[k], {t, date} = ev[e];
+    // Describe the later observation in words. Nothing is plotted at the break
+    // until there is an actual reading. Highlight the real point at its own date.
     if (s.fromBreak === date) {
       const q = p[0];
       return {x: q.x, y: q.y, text: firstReading(q, s), note: 'No figure for ' + when(date) + '.'};
@@ -387,13 +366,11 @@ function chart(el, o) {
     const near = e => {
       const r = svg.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top, mouse = e.pointerType === 'mouse';
       if (named && Y < NAMES + 2) { const q = names.find(q => X > q.l - 3 && X < q.r + 3 && Y >= q.y - 1 && Y < q.y + 22); if (q) return {X, Y, i: q.i}; }
-      for (const l of leaders) {
-        if (Math.abs(Y - l.y) < 11 && X >= l.left - 5 && X <= l.right + 5) return {X, Y, i: l.e};
-      }
       const top = Y < STEM + 6, at = top ? pos : xs, i = at.reduce((b, x, i) => Math.abs(x - X) < Math.abs(at[b] - X) ? i : b, 0);
       return {X, Y, i: Math.abs(at[i] - X) <= (top ? 12 : mouse ? 7 : 10) ? i : -1};
     };
     const move = e => { const n = near(e); show(n.X, n.Y, n.i); svg.style.cursor = n.i >= 0 ? 'pointer' : ''; return n; };
+    svg.onfocus = () => { if (fl.hidden && svg.matches(':focus-visible')) show(0, 60, act); };
     svg.onpointermove = move;
     svg.onpointerdown = e => { const was = fl.hidden ? -1 : tapped; touch = e.pointerType !== 'mouse'; tapped = move(e).i; again = touch && was >= 0 && was === tapped; };
     svg.onpointerleave = e => { if (!touch && e.pointerType === 'mouse') hide(); }; svg.onpointercancel = hide; svg.onblur = hide;
@@ -401,7 +378,7 @@ function chart(el, o) {
     svg.onclick = e => { const n = near(e); if (n.i < 0) return; if (!touch || again) { hide(); jump(ev[n.i].id); } else fl.classList.add('tap'); };
     fl.onmousedown = e => e.preventDefault();
     fl.onclick = () => { const id = ev[act].id; hide(); jump(id); };
-    svg.onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); act = Math.min(ev.length - 1, Math.max(0, act + (fl.hidden ? 0 : d))); show(0, 60, act); } else if (e.key === 'Enter') { e.preventDefault(); const id = ev[act].id; jump(id); $(`#${CSS.escape(id)} button.mr`)?.focus({preventScroll: true}); } else if (e.key === 'Escape' && !fl.hidden && document.documentElement.classList.contains('kb')) { hide(); e.stopPropagation(); } };
+    svg.onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); act = Math.min(ev.length - 1, Math.max(0, act + (fl.hidden ? 0 : d))); show(0, 60, act); } else if (e.key === 'Enter') { e.preventDefault(); const id = ev[act].id; jump(id); $(`#${CSS.escape(id)} button.mr`)?.focus({preventScroll: true}); } else if (e.key === 'Escape' && !fl.hidden && (svg.matches(':focus-visible') || document.documentElement.classList.contains('kb'))) { hide(); e.stopPropagation(); } };
   }
   document.addEventListener('pointerdown', e => { if (!pw.contains(e.target)) hide(); });
   draw(); document.fonts?.ready.then(draw);
