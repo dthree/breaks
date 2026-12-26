@@ -192,7 +192,6 @@ const times = (a, b, span) => {
   if (!(a > 0 && b > 0 && n > 1 && sure >= 1.5)) return '';
   return up ? `about ${n === 2 ? 'doubled' : n === 3 ? 'tripled' : n + ' times as popular'} in ${span}` : `down to about ${n === 2 ? 'half' : n === 3 ? 'a third' : 'a ' + n + 'th'} in ${span}`;
 };
-const month = d => when(d.slice(0, 7));
 const later = d => d < 1.5 ? 'a day' : d < 6.5 ? `${Math.round(d)} days` : d < 10.5 ? 'a week' : d < 24 ? `${Math.round(d / 7)} weeks` : d < 45 ? 'a month' : d < 330 ? `${Math.round(d / 30.4)} months` : d < 550 ? 'a year' : `${Math.round(d / 365)} years`;
 const el = $('[data-chart]'), data = json('cd');
 if (el && data?.series.length) chart(el, data);
@@ -262,7 +261,10 @@ function chart(el, o) {
     });
     s += `<path class="ax" d="M${from} ${yb + .5}H${W}"/>`;
     // Stems stand on the true date. Icons and names move just enough to be told apart.
-    xs = ev.map(e => x(e.t)); pos = spread(xs, ev.map(() => 20), 3); names = [];
+    // Compress the gaps before shrinking an icon. All moments must stay reachable,
+    // even on a phone when there are more than sixteen of them.
+    const step = Math.min(23, (W - 2) / ev.length), scale = Math.min(1, step / 21);
+    xs = ev.map(e => x(e.t)); pos = spread(xs, ev.map(() => 20 * scale), step - 20 * scale); names = [];
     if (named) {
       names = nameRows.flatMap((z, row) => { const at = spread(z.of.map(i => pos[i]), z.w, z.g); return z.of.map((i, k) => ({i, l: at[k] - z.w[k] / 2, r: at[k] + z.w[k] / 2, f: z.f, y: row * 22})); });
       // The grind and the result get a quiet name too, where that leaves the breaks alone.
@@ -270,7 +272,7 @@ function chart(el, o) {
     }
     ev.forEach((e, i) => s += `<path class="ev${e.nth ? ' bk' : ''}${e.main ? ' mn' : ''}" data-e="${i}" d="M${pos[i].toFixed(1)} ${STEM}L${xs[i].toFixed(1)} ${TOP}V${yb}"/>`);
     names.forEach(q => s += `<path class="ev${q.q ? '' : ' bk'}" data-e="${q.i}" d="M${Math.max(q.l + 8, Math.min(q.r - 8, pos[q.i])).toFixed(1)} ${q.y + 19}L${pos[q.i].toFixed(1)} ${ICONS - 9}"/><g class="tg${q.q ? ' q' : ''}" data-e="${q.i}"><rect x="${q.l.toFixed(1)}" y="${q.y}" width="${(q.r - q.l).toFixed(1)}" height="20" rx="6"/><text text-anchor="middle" x="${((q.l + q.r) / 2).toFixed(1)}" y="${q.y + 14}" style="font-size:${q.f}px">${ev[q.i].mark}</text></g>`);
-    ev.forEach((e, i) => s += `<g class="ic${e.nth ? ' bk' : ''}" data-e="${i}" transform="translate(${pos[i].toFixed(1)} ${ICONS})">${e.nth ? '<circle class="bc" r="10"/>' : ''}<g transform="translate(-6.5 -6.5) scale(.5417)">${ICON[e.type || 'dot']}</g></g>`);
+    ev.forEach((e, i) => s += `<g class="ic${e.nth ? ' bk' : ''}" data-e="${i}" transform="translate(${pos[i].toFixed(1)} ${ICONS}) scale(${scale})">${e.nth ? '<circle class="bc" r="10"/>' : ''}<g transform="translate(-6.5 -6.5) scale(.5417)">${ICON[e.type || 'dot']}</g></g>`);
     o.series.forEach((r, i) => {
       const pt = r.points.map(p => [+x(D(p.d)).toFixed(1), +yOf(p.v, r).toFixed(1)]);
       lines[i] = r.points.map((p, k) => ({d: p.d, t: D(p.d), v: p.v, add: p.add, x: pt[k][0], y: pt[k][1]}));
@@ -280,7 +282,7 @@ function chart(el, o) {
       s += `<path class="hl" d="M${pt.map(p => p.join(' ')).join('L')}"/>`;
       // A long gap between two known numbers is dotted, because nobody knows what happened in between.
       let run = [pt[0]]; const flush = () => { if (run.length > 1) s += `<path class="l l${i}" d="M${run.map(p => p.join(' ')).join('L')}"/>`; };
-      for (let k = 1; k < pt.length; k++) if (pt[k][0] - pt[k - 1][0] > W / 5) { flush(); s += `<path class="l gap l${i}" d="M${pt[k - 1].join(' ')}L${pt[k].join(' ')}"/>`; run = [pt[k]]; } else run.push(pt[k]);
+      for (let k = 1; k < pt.length; k++) if (lines[i][k].t - lines[i][k - 1].t > 90 * DAY || pt[k][0] - pt[k - 1][0] > W / 5) { flush(); s += `<path class="l gap l${i}" d="M${pt[k - 1].join(' ')}L${pt[k].join(' ')}"/>`; run = [pt[k]]; } else run.push(pt[k]);
       flush(); if (pt.length <= 24) pt.forEach(p => s += `<circle class="d${i}" cx="${p[0]}" cy="${p[1]}" r="2.25"/>`);
       const z = pt.at(-1); s += `<circle class="hd" cx="${z[0]}" cy="${z[1]}" r="5.5"/><circle class="d${i}" cx="${z[0]}" cy="${z[1]}" r="3.75"/>`;
     });
@@ -291,33 +293,39 @@ function chart(el, o) {
   const mark = i => $$('[data-e]', pw).forEach(n => n.classList.toggle('on', +n.dataset.e === i));
   addEventListener('step', x => mark(ev.findIndex(e => e.id === x.detail)));
 
-  // What each line reads on a given day. Between two readings close together it's an estimate and says "about".
-  // Across a long gap it gives the two readings on either side, because nobody knows what happened in between.
-  const reading = (k, t) => { const r = value(k, t); return r && bare(o.series[k]) ? {...r, text: ''} : r; };
-  function value(k, t) {
-    const s = o.series[k], p = lines[k], z = p.at(-1), c = p.reduce((m, q) => Math.abs(q.t - t) < Math.abs(m.t - t) ? q : m), near = Math.abs(c.t - t) <= 1.5 * DAY;
-    if (s.total) { const q = p.filter(q => q.t <= t + 1.5 * DAY).at(-1); return q && {y: q.y, text: num(q.v, s), note: Math.abs(q.x - xOf(t)) > 4 ? '' : q.add == null ? 'This amount was never made public' : p.indexOf(q) ? `${num(q.add, s)} of it new` : ''}; }
-    if (s.dots) return near || Math.abs(c.x - xOf(t)) <= 4 ? {x: c.x, y: c.y, text: num(c.v, s)} : null;
-    if (t < p[0].t - 3 * DAY || t > z.t + 3 * DAY) return null;
-    if (near || t < p[0].t || t > z.t) return {y: c.y, text: num(c.v, s)};
-    const j = p.findIndex(q => q.t > t), l = p[j - 1], r = p[j], f = (t - l.t) / (r.t - l.t), y = l.y + (r.y - l.y) * f;
-    if (r.x - l.x > W / 5) return {y, text: l.v === r.v ? num(l.v, s) : `${num(Math.min(l.v, r.v), s)} to ${num(Math.max(l.v, r.v), s)}`};
-    return {y, text: 'about ' + num(+(tens && l.v > 0 && r.v > 0 ? l.v * (r.v / l.v) ** f : l.v + (r.v - l.v) * f).toPrecision(2), s)};
+  // A marker and the Numbers table must tell the same story at every width.
+  // Between observations, show the last reported amount with its actual date.
+  function reading(k, t, date) {
+    const s = o.series[k], p = lines[k];
+    const q = p.findLast(q => q.t <= t);
+    if (!q) return null;
+    if (s.total) {
+      if (q.add == null && (q.t === t || !q.v)) return {text: 'Never made public'};
+      const note = q.t === t && q.add > 1 && q.v > q.add ? num(q.add, s) + ' of it new' : '';
+      return {y: q.y, text: num(q.v, s), note};
+    }
+    const stamp = new Date(t).toISOString().slice(0, 10), same = q.d === (date || stamp);
+    if (!stamp.startsWith(q.d) && t > p.at(-1).t) return null;
+    const suffix = same ? '' : (q.d.length === 10 ? ' on ' : ' in ') + when(q.d);
+    return {x: q.x, y: q.y, text: bare(s) ? '' : num(q.v, s) + suffix, point: q};
   }
-  // How a line moved across a break: where it stood, then real readings from about a week, a month and half a year after.
-  function moved(k, t) {
-    const s = o.series[k], p = lines[k], at = reading(k, t); if (s.total) return at;
-    // One plain change, and only if it really moved: the reading closest to a month later. Search popularity means nothing as a number, so it only says how it moved.
-    if (!at || / to /.test(at.text)) return at;
-    const off = q => (q.t - t) / DAY, was = p.filter(q => q.t <= t + 1.5 * DAY).at(-1), next = p.filter(q => off(q) > 1.5);
-    const then = next.filter(q => off(q) >= 14 && off(q) <= 90).sort((a, b) => Math.abs(off(a) - 30) - Math.abs(off(b) - 30))[0] || (next[0] && off(next[0]) < 365 ? next[0] : null);
-    if (!was || !then) return at;
-    // Google counts by the week, so it starts from the last week that was over before the break.
-    if (bare(s)) { const week = p.filter(q => q.t + 6 * DAY <= t).at(-1); return {...at, text: week ? times(week.v, then.v, later(off(then))) : ''}; }
-    const differs = (a, b) => num(a, s) !== num(b, s) && Math.max(a, b) >= 1.2 * Math.min(a, b);
-    // No reading that day, and the ones on either side are far apart: say those, not a guess in between.
-    if (t - was.t > 1.5 * DAY && next[0] && differs(was.v, next[0].v)) return {...at, text: `${num(was.v, s)} in ${month(was.d)}, ${num(next[0].v, s)} ${month(was.d) === month(next[0].d) ? 'later that month' : 'by ' + month(next[0].d)}`};
-    return differs(was.v, then.v) ? {...at, text: `${at.text}, then ${num(then.v, s)} ${later(off(then))} later`} : at;
+  // Compare only real readings near the break, and stop before the next break.
+  function moved(k, e) {
+    const s = o.series[k], p = lines[k], t = ev[e].t, at = reading(k, t, ev[e].date);
+    if (!at || s.total) return at;
+    const end = ev.slice(e + 1).find(m => m.nth)?.t ?? Infinity;
+    const off = q => (q.t - t) / DAY;
+    const next = p.filter(q => off(q) > 0 && off(q) <= 90 && q.t + (bare(s) ? 6 * DAY : 0) < end);
+    const then = next.sort((a, b) => Math.abs(off(a) - 30) - Math.abs(off(b) - 30))[0];
+    if (!then) return at;
+    if (bare(s)) {
+      const week = p.findLast(q => q.t + 6 * DAY <= t);
+      return {...at, text: week ? times(week.v, then.v, later(off(then))) : ''};
+    }
+    const was = at.point;
+    if (ev[e].date.length < 10 || was.d.length < 10 || then.d.length < 10 || t - was.t > 7 * DAY) return at;
+    if (num(was.v, s) === num(then.v, s) || Math.max(was.v, then.v) < 1.2 * Math.min(was.v, then.v)) return at;
+    return {...at, text: at.text + ', then ' + num(then.v, s) + ' on ' + when(then.d)};
   }
   function show(X, Y, e = -1) {
     let t, x, date;
@@ -327,7 +335,7 @@ function chart(el, o) {
       if (Math.abs(q.x - X) <= 4) { x = q.x; t = q.t; date = when(q.d); }
       else { x = Math.min(Math.max(X, xOf(t0)), xOf(t1)); t = tOf(x); if (cut(t)) return hide(); const d = new Date(t); date = `${M[d.getUTCMonth()]} ${t1 - t0 > 12 * YR ? '' : d.getUTCDate() + ', '}${d.getUTCFullYear()}`; }
     }
-    const got = o.series.map((s, k) => e >= 0 && ev[e].nth ? moved(k, t) : reading(k, t));
+    const got = o.series.map((s, k) => ev[e]?.nth ? moved(k, e) : reading(k, t, ev[e]?.date));
     if (e < 0 && !got.some(g => g?.text)) return hide();
     guide.setAttribute('d', e >= 0 ? '' : `M${x} ${TOP}V${bot}`); mark(e);
     dots.forEach((c, k) => { c.style.display = got[k]?.y != null ? '' : 'none'; if (got[k]?.y != null) { c.setAttribute('cx', got[k].x ?? x); c.setAttribute('cy', got[k].y); } });
@@ -361,7 +369,14 @@ function chart(el, o) {
   }
   document.addEventListener('pointerdown', e => { if (!pw.contains(e.target)) hide(); });
   draw(); document.fonts?.ready.then(draw);
-  let w0 = W; new ResizeObserver(() => { if (Math.floor(el.clientWidth) !== w0) { w0 = Math.floor(el.clientWidth); draw(); } }).observe(el);
+  // Redrawing also changes height. Wait for the observer to finish before writing.
+  let pending = 0;
+  new ResizeObserver(() => {
+    if (!pending && Math.floor(el.clientWidth) !== W) pending = requestAnimationFrame(() => {
+      pending = 0;
+      if (Math.floor(el.clientWidth) !== W) draw();
+    });
+  }).observe(el);
 }
 
 // Focus rings only for people moving around with the Tab key, never on a click.

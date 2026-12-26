@@ -194,3 +194,62 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .fig .mb{max-width:var(--native,100%)}
 /* Preserve the whole image on the author's chosen backdrop when requested. */
 .fr.contain img{object-fit:contain}
+
+/* Break comparison. Share the title, causes and estimates rows between neighbors.
+   Keep the same five-segment scale even when a neighbor has fewer estimates. */
+.steps{--per-row:2;--meter-gap:14px;gap:var(--sm) 22px}
+.steps:has(.mix div:nth-child(3)):not(:has(.mix div:nth-child(4):last-child)){--per-row:3}
+.steps li+li:before{left:-16px;width:6px;height:6px;margin-top:-3px;opacity:.85}
+.steps a{
+  padding:12px 14px 14px;
+  background:color-mix(in oklab,var(--s1) 65%,var(--bg));
+  box-shadow:inset 0 0 0 1px var(--line);
+}
+.steps b{font-weight:650;align-items:flex-start;text-wrap:balance;overflow-wrap:anywhere}
+.steps .ic{margin-top:3px}
+.steps span{position:relative;align-self:start;gap:4px 5px;margin:0;padding-left:2.6em;font-size:12.5px}
+.steps span:empty{display:none}
+.steps em{position:absolute;left:0;top:0;font-size:inherit;line-height:20px}
+.steps i{padding:0 7px;font-size:inherit;line-height:20px;font-weight:530;border-radius:5px}
+
+/* Labels sit directly over the bars. Wrap whole meters once "Connections" no longer fits. */
+.steps .mix{
+  display:grid;gap:var(--sm) var(--meter-gap);min-width:0;margin:2px 0 0;
+  align-self:start;font-size:12.5px;
+  grid-template-columns:repeat(auto-fill,minmax(max(5.7em,(100% + var(--meter-gap))/var(--per-row) - var(--meter-gap)),1fr));
+}
+.steps .mix div{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 2px}
+.steps .mix u{grid-column:1/-1;font-size:inherit;font-weight:500;overflow-wrap:anywhere}
+.steps .mix s{height:5px;border-radius:1.5px;background:color-mix(in srgb,var(--t1) 16%,var(--bg))}
+.steps .mix s.on{background:color-mix(in srgb,var(--t2) 88%,var(--t1))}
+@media (forced-colors:active){
+  .steps a{outline:1px solid LinkText}
+  .steps .mix s{forced-color-adjust:none;border:1px solid CanvasText;background:Canvas}
+  .steps .mix s.on{background:CanvasText}
+}
+@container owl (width > 760px){
+  .steps{grid-template-rows:auto auto auto}
+  .steps:has(li:nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .steps:has(li:nth-child(5)) li+li:before{display:none}
+  .steps li,.steps a{display:grid;grid-row:span 3;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid}
+  .steps b{align-self:start}
+  .steps .mix{grid-row:3}
+  .steps li:only-child a:has(.mix){grid-template-columns:minmax(0,1fr) 40%;column-gap:var(--md);grid-template-rows:auto auto}
+  .steps li:only-child .mix{grid-area:1/2/3;align-self:center;margin:0}
+}
+@container owl (760px < width <= 900px){
+  .steps{column-gap:16px;--meter-gap:var(--sm)}
+  .steps li+li:before{left:-13px}
+  .steps a{padding-inline:11px}
+}
+@container owl (max-width:760px){
+  .steps{grid-template-columns:minmax(0,1fr);gap:var(--sm)}
+  .steps a{row-gap:var(--sm)}
+  .steps .mix{grid-column:1}
+}
+/* One wide card per row. Keep the sequence compact with the meters to the right. */
+@container owl (min-width:480px) and (max-width:760px){
+  .steps a:has(.mix){grid-template-columns:minmax(0,1fr) 45%;column-gap:var(--md)}
+  .steps b{align-self:end}
+  .steps .mix{grid-area:1/2/3;align-self:center;margin:0}
+}
