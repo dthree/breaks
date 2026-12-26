@@ -42,6 +42,8 @@ if (home) {
   const homeTitle = document.title, brand = $('.brand').textContent.trim();
   const heading = $('#lt'), deck = $('#li'), opening = {h: heading.textContent, p: deck.textContent};
   const ix = json('ix'), grid = $('#grid'), cards = Object.fromEntries($$('.card', grid).map(c => [c.dataset.slug, c])), sort = $('#sort'), T = ix.tags;
+  const searchText = text => text.toLowerCase().replace(/[‘’]/g, "'");
+  for (const p of ix.pages) p.x = searchText(p.x);
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
   const low = s => s[0].toLowerCase() + s.slice(1), up = s => s[0].toUpperCase() + s.slice(1);
   const words = (t, term, n) => {
@@ -65,8 +67,8 @@ if (home) {
     return one + (top.length ? `Of these ${hits.length}, ${list(top.map(([k, n]) => `${n} ${T[k].did}`))}.` : one ? '' : `${hits.length} of ${ix.pages.length} here.`);
   };
   const render = () => {
-    const t = picked(), term = q.value.trim().toLowerCase(), s = sort.value;
-    const hits = ix.pages.filter(p => t.every(x => p.t.includes(x)) && term.split(/\s+/).every(w => p.x.includes(w)));
+    const t = picked(), term = searchText(q.value.trim()), terms = term.split(/\s+/), s = sort.value;
+    const hits = ix.pages.filter(p => t.every(x => p.t.includes(x)) && terms.every(w => p.x.includes(w)));
     const show = new Set(hits.map(p => p.s));
     [...ix.pages].sort((a, b) => s === 'az' ? a.n.localeCompare(b.n) : a.i - b.i).forEach(p => {
       const c = cards[p.s]; c.hidden = !show.has(p.s); grid.append(c);
@@ -257,8 +259,14 @@ function chart(el, o) {
     // Every long stretch with no moment, no number and no line through it is shortened and marked, so the part with the lines gets the room.
     const drawn = o.series.flatMap(s => [D(s.points[0].d), D(s.points.at(-1).d)]), life = Math.max(...drawn) - Math.min(...drawn), cuts = [], inner = W - 22 - gut;
     const CW = n => n ? Math.min(phone ? 66 : 110, .5 * inner / n) : 0, pxOf = () => (inner - CW(cuts.length) * cuts.length) / ((b - a - cuts.reduce((n, c) => n + c[1] - c[0], 0)) || 1);
-    const empty = ts.slice(1).map((r, i) => [ts[i], r]).filter(([p, r]) => r > p && !o.series.some(s => !s.dots && D(s.points[0].d) < r && D(s.points.at(-1).d) > p)).sort((p, r) => r[1] - r[0] - p[1] + p[0]);
-    for (const g of empty) if (g[1] - g[0] > .25 * life && pxOf() * (g[1] - g[0]) > 1.25 * CW(cuts.length + 1)) cuts.push(g); else break;
+    const empty = ts.slice(1).map((r, i) => [ts[i], r]).filter(([p, r]) => r - p > .25 * life && !o.series.some(s => !s.dots && D(s.points[0].d) < r && D(s.points.at(-1).d) > p)).sort((p, r) => r[1] - r[0] - p[1] + p[0]);
+    for (const g of empty) if (pxOf() * (g[1] - g[0]) > 1.25 * CW(cuts.length + 1)) cuts.push(g); else break;
+    // Several empty intervals can crowd all the measurements into a few pixels.
+    // On a phone, try their shared half-axis budget when none qualified alone.
+    if (phone && !cuts.length && empty.length > 1) {
+      const width = CW(empty.length), spans = empty.map(([p, r]) => (r - p) * pxOf());
+      if (width >= 24 && spans.every(w => w > width) && spans.reduce((a, b) => a + b, 0) > 1.25 * width * spans.length) cuts.push(...empty);
+    }
     const cw = CW(cuts.length), px = pxOf(); cuts.sort((p, r) => p[0] - r[0]);
     const x = t => { let X = 9 + gut, p = a; for (const c of cuts) { if (t <= c[0]) return X + px * (t - p); X += px * (c[0] - p); if (t < c[1]) return X + cw * (t - c[0]) / (c[1] - c[0]); X += cw; p = c[1]; } return X + px * (t - p); };
     xOf = x; t0 = a; t1 = b; bot = yb; cut = t => cuts.some(c => t > c[0] && t < c[1]);
@@ -269,6 +277,9 @@ function chart(el, o) {
     const taken = [], label = (X, l) => { const w = wide(l, 12) * .96, L = Math.max(0, Math.min(W - w, X - w / 2)); if (taken.some(q => L < q[1] + 12 && L + w > q[0] - 12)) return false; taken.push([L, L + w]); s += `<text x="${L.toFixed(1)}" y="${yb + 17}">${l}</text>`; return true; };
     const mo = 30.44 * DAY, byMonth = px * YR > 150, parts = [], tick = X => { s += `<path class="ax" d="M${X.toFixed(1)} ${yb}v4"/>`; }; let from = a; cuts.forEach(c => { parts.push([from, c[0]]); from = c[1]; }); parts.push([from, b]);
     const name = (t, short) => { const d = new Date(t), y = d.getUTCFullYear(), m = d.getUTCMonth(); return short || !m && d.getUTCDate() === 1 ? '' + y : M[m] + ' ' + y; };
+    // Keep the year attached to the first measured stretch before packing earlier dates.
+    const first = Math.min(...drawn);
+    if (phone && byMonth && cuts.length > 1 && life > 0) label(x(first), name(first));
     parts.forEach(([p, r], i) => label(x(p), name(p, !byMonth || p === r && [cuts[i - 1], cuts[i]].every(c => !c || c[1] - c[0] > 2 * YR))));
     parts.forEach(([p, r]) => {
       const d = new Date(p), y0 = d.getUTCFullYear();
@@ -391,11 +402,16 @@ function chart(el, o) {
     if ([...fl.querySelectorAll('.v b')].some(b => b.offsetTop > b.previousElementSibling.offsetTop + 4)) fl.classList.add('un');
     // Follow the date continuously, without flipping from one side to the other.
     // Keep the marker row reachable and the popup inside the visible viewport.
-    const w = fl.offsetWidth, h = fl.offsetHeight, left = Math.max(0, Math.min(W - w, x - w / 2));
     const top = pw.getBoundingClientRect().top, room = innerHeight - top - 8;
-    // Choose the side by the plot's position, not each title's changing height.
-    const below = pw.clientHeight + 6;
-    const anchor = room >= below + 240 ? below : top >= 304 ? -h - 8 : TOP;
+    // Pick one side for the whole gesture, using the larger space on short screens.
+    const below = pw.clientHeight + 6, above = top - 56 - 8;
+    fl.style.padding = fl.style.lineHeight = '';
+    if (fl.offsetHeight > Math.max(above, room - below)) {
+      fl.style.padding = '4px 8px'; fl.style.lineHeight = '15px';
+      if (e >= 0) $('.tt', fl).style.lineHeight = 'inherit';
+    }
+    const w = fl.offsetWidth, h = fl.offsetHeight, left = Math.max(0, Math.min(W - w, x - w / 2));
+    const anchor = room - below >= Math.min(240, above) ? below : -h - 8;
     const y = Math.max(56 - top, Math.min(anchor, room - h));
     fl.style.transform = `translate(${Math.round(left)}px,${Math.round(y)}px)`;
   }
