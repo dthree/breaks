@@ -82,12 +82,10 @@ h1{font-size:22px;line-height:28px;font-weight:650;letter-spacing:-.015em;text-w
 .stg{font-style:normal;font-weight:500;white-space:nowrap}.card{position:relative}.card .stg{position:absolute;left:10px;top:10px;height:24px;padding:0 9px;border-radius:12px;background:rgba(18,19,20,.82);color:#fff;font-size:12px;line-height:24px}
 .cn,.cb,.cn em,.cn b{min-width:0;overflow-wrap:anywhere}
 .cn em{max-width:55%}
-.cs,.ca,.match{display:block;overflow-wrap:anywhere;text-wrap:pretty}
+.cs,.ca{display:block;overflow-wrap:anywhere;text-wrap:pretty}
 .cs{margin-top:5px;color:var(--t1)}
-.ca,.match{margin-top:6px;color:var(--t2)}
-.ca:empty,.cs:empty,.match:empty{display:none}
-.match mark,mark.search-hit{color:var(--t1);background:color-mix(in oklab,var(--link) 23%,var(--bg));border-radius:2px}
-mark.search-hit{scroll-margin-block:86px}
+.ca{margin-top:6px;color:var(--t2)}
+.ca:empty,.cs:empty{display:none}
 .search-caption{margin-top:8px;font-size:14px;line-height:20px;color:var(--t2);overflow-wrap:anywhere}
 .none{color:var(--t2);font-size:15px;padding:20px 0;overflow-wrap:anywhere}
 
@@ -399,7 +397,7 @@ body.filtering .side{
  .links{gap:7px}.links a{min-height:38px;padding:4px 11px;font-size:14px}
  .th{display:flex;overflow-x:auto;gap:9px;margin:6px -4px -6px;padding:6px 4px;scroll-padding-inline:4px;scrollbar-width:none}
  .th button{width:clamp(72px,22vw,92px);flex:none}
- .ca,.match,.steps .consequence{font-size:15px;line-height:21px}
+ .ca,.steps .consequence{font-size:15px;line-height:21px}
  .steps b{font-size:16px;line-height:21px}
  .steps a{--inset:13px}
  .nt td,.nt th{padding-inline-end:10px}

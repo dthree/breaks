@@ -3,62 +3,21 @@ const json = id => { const e = document.getElementById(id); return e && JSON.par
 const home = document.body.classList.contains('is-home');
 
 /* ---------- search ---------- */
-// Keep offsets into the original text so excerpts and destinations show the
-// author's punctuation, even for a straight-quote query. HN is a whole word.
-const fold = s => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s/g, ' ');
-const nameKey = s => fold(s).replace(/[^\p{L}\p{N}]/gu, '');
+const fold = s => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ');
+const nameKey = s => s.replace(/[^\p{L}\p{N}]/gu, '');
+// Search ranks whole stories. The chosen sort orders ties within a rank.
 function searchFor(text) {
-  const phrase = fold(text.trim().replace(/\s+/g, ' '));
+  const phrase = fold(text), key = nameKey(phrase);
   const parts = [...new Set(phrase.replace(/\bhacker news\b/g, 'hn').split(' '))];
-  const locate = (line, part) => {
-    if (part === 'hn') {
-      const m = /\b(hacker news|hn)\b/.exec(line);
-      return m && [m.index, m[0].length];
-    }
-    const i = line.indexOf(part);
-    return i < 0 ? null : [i, part.length];
+  const matches = line => parts.every(part => part === 'hn' ? /\b(hacker news|hn)\b/.test(line) : line.includes(part));
+  return p => {
+    if (key && key === nameKey(p.name)) return 6;
+    if (p.name.startsWith(phrase)) return 5;
+    if (matches(p.name)) return 4;
+    if (p.aliases.some(a => (key && key === nameKey(a)) || matches(a))) return 3;
+    if (matches(p.question)) return 2;
+    return matches(p.searchable) ? 1 : 0;
   };
-  // Prefer a phrase in one passage. For "PostHog pricing", match the name
-  // separately and show the line containing "pricing".
-  function best(rows, name = '') {
-    const words = parts.filter(w => !locate(name, w));
-    const terms = words.length ? words : parts;
-    let found;
-    for (const [target, line, lower = fold(line)] of rows) {
-      const exact = locate(lower, phrase);
-      if (exact) return {target, line, span: exact};
-      if (parts.length === 1 && parts[0] === phrase) continue;
-      const spans = terms.map(part => locate(lower, part)).filter(Boolean);
-      if (spans.length > (found?.score || 0)) found = {target, line, span: spans[0], score: spans.length};
-    }
-    return found;
-  }
-  const key = nameKey(phrase);
-  function story(p) {
-    const rank = key && key === nameKey(p.n) ? 2 : key && p.aliases.some(a => nameKey(a) === key) ? 1 : 0;
-    if (!rank && !parts.every(w => locate(p.searchable, w))) return null;
-    if (rank === 2 || parts.every(w => locate(fold(p.n), w))) return {rank};
-    return {rank, hit: best(p.rows, fold(p.n))};
-  }
-  return {story, best};
-}
-const sentences = typeof Intl.Segmenter === 'function' && new Intl.Segmenter('en', {granularity: 'sentence'});
-function excerpt(node, hit) {
-  node.hidden = !hit;
-  node.replaceChildren();
-  if (!hit) return;
-  const {line, span: [i, size]} = hit, end = i + size;
-  // Prefer the complete sentence. For a long sentence or several matched
-  // sentences, cut at word boundaries while keeping the actual match.
-  const sentence = sentences && sentences.segment(line).containing(i);
-  const whole = sentence && sentence.segment.length <= 200 && sentence.index + sentence.segment.length >= end;
-  const a = i < 66 ? 0 : line.indexOf(' ', i - 60) + 1;
-  const b = end + 90 < line.length ? line.lastIndexOf(' ', end + 90) : line.length;
-  const start = a > 0 && a <= i ? a : Math.max(0, i - 60), stop = b >= end ? b : Math.min(line.length, end + 90);
-  const mark = document.createElement('mark');
-  mark.textContent = line.slice(i, end);
-  if (whole) node.append(line.slice(sentence.index, i), mark, line.slice(end, sentence.index + sentence.segment.length).trimEnd());
-  else node.append((start ? '…' : '') + line.slice(start, i), mark, line.slice(end, stop) + (stop < line.length ? '…' : ''));
 }
 
 /* ---------- filters and return navigation ---------- */
@@ -173,9 +132,10 @@ if (home) {
   deck.setAttribute('aria-live', 'polite');
   q.setAttribute('aria-controls', 'grid');
   for (const p of ix.pages) {
-    p.aliases ??= [];
-    p.rows = (p.rows || []).map(([id, line]) => [id, line, fold(line)]);
-    p.searchable = [fold(p.x), ...p.aliases.map(fold), ...p.rows.map(r => r[2])].join('\n');
+    p.name = fold(p.n);
+    p.question = fold($('.cs', cards[p.s]).textContent);
+    p.aliases = (p.aliases || []).map(fold);
+    p.searchable = [fold(p.x), ...p.aliases, ...p.rows.map(([, line]) => fold(line))].join('\n');
   }
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
   const low = s => s[0].toLowerCase() + s.slice(1), up = s => s[0].toUpperCase() + s.slice(1);
@@ -204,19 +164,12 @@ if (home) {
     const t = picked(), term = q.value.trim(), search = term && searchFor(term), url = query();
     const hits = [];
     for (const p of ix.pages) {
-      const match = t.every(x => p.t.includes(x)) && (search ? search.story(p) : {rank: 0});
       const c = cards[p.s];
-      c.hidden = !match;
-      if (!match) continue;
-      const {rank, hit} = match;
-      p.rank = rank;
+      p.rank = search ? search(p) : 1;
+      c.hidden = !p.rank || !t.every(x => p.t.includes(x));
+      if (c.hidden) continue;
       hits.push(p);
-      const snippet = $('.match', c);
-      if (snippet) {
-        excerpt(snippet, hit);
-        for (const line of $$('.cs,.ca', c)) line.hidden = !!hit;
-      }
-      c.setAttribute('href', '/' + p.s + url + (hit ? '#' + encodeURIComponent(hit.target) : ''));
+      c.setAttribute('href', '/' + p.s + url);
     }
     hits.sort((a, b) => b.rank - a.rank || (sort.value === 'az' ? a.n.localeCompare(b.n) : a.i - b.i));
     for (const p of hits) grid.append(cards[p.s]);
@@ -335,46 +288,12 @@ $$('[data-step]').forEach(a => {
   a.onpointerenter = e => { if (e.pointerType === 'mouse') lit(true); }; a.onpointerleave = () => lit(false); a.onfocus = () => { if (a.matches(':focus-visible')) lit(true); }; a.onblur = () => lit(false);
   a.onclick = e => { e.preventDefault(); lit(false); jump(a.dataset.step); if (!e.detail) $('button.mr', document.getElementById(a.dataset.step))?.focus({preventScroll: true}); };
 });
-// A search may land several screens down an expanded row. Match rendered
-// text, including phrases split across links, without replacing any links.
-function highlight(root, text) {
-  const blocks = root.matches('#sources > li') ? [...root.children]
-    : root.matches('.m') ? $$('.mr b,.mx p,.mx figcaption', root)
-    : [root, ...$$('p,td,th', root)];
-  const rows = [];
-  for (const block of blocks) {
-    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while (walker.nextNode()) {
-      const n = walker.currentNode;
-      if (!n.parentElement.closest('[hidden],button.src,svg')) nodes.push(n);
-    }
-    rows.push([nodes, nodes.map(n => n.data).join('')]);
-  }
-  const match = searchFor(text).best(rows, fold($('.subject-name')?.textContent || location.pathname.split('/')[1]));
-  if (!match) return;
-  let offset = 0, first;
-  const [start, length] = match.span;
-  for (const n of match.target) {
-    const a = Math.max(0, start - offset), b = Math.min(n.length, start + length - offset);
-    offset += n.length;
-    if (a >= b) continue;
-    const mark = document.createElement('mark');
-    mark.className = 'search-hit';
-    if (b < n.length) n.splitText(b);
-    const part = a ? n.splitText(a) : n;
-    part.replaceWith(mark);
-    mark.append(part);
-    first ??= mark;
-  }
-  return first;
-}
+// Only an explicit fragment should open partway through a story.
 function land() {
   let id;
   try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   const root = document.getElementById(id);
   if (!root) return;
-  const term = params.get('q')?.trim();
   const row = root.matches('.m');
   if (row) jump(id, true);
   else if (root.matches('#sources,#sources > li')) {
@@ -390,10 +309,7 @@ function land() {
       root.append(p);
     }
   } else if (!root.matches('#q,#opening,#evidence,#review,#outcome')) return;
-  const hit = term && ($('mark.search-hit', root) || highlight(root, term));
-  if (hit) {
-    hit.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
-  } else if (!row) {
+  if (!row) {
     root.scrollIntoView({block: 'start', behavior: 'instant'});
     const gap = root.getBoundingClientRect().top - top_.getBoundingClientRect().bottom;
     if (gap < 12) scrollBy(0, gap - 12);
@@ -877,7 +793,7 @@ if (location.hash && !home) {
   const entry = location.href;
   land();
   // WebKit may scroll to the native fragment *after* load. Let the chart,
-  // type and gallery settle before positioning the matched words again.
+  // type and gallery settle before positioning the linked section again.
   addEventListener('pageshow', () => setTimeout(() => {
     if (location.href === entry) land();
   }), {once: true});
