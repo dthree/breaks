@@ -7,6 +7,20 @@
   <language>en</language>
   <atom:link href="https://breaks.dthree.me/feed.xml" rel="self" type="application/rss+xml"/>
   <item>
+    <title>Pieter Levels</title>
+    <link>https://breaks.dthree.me/pieter-levels/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#pieter-levels-2026-12-27</guid>
+    <dc:date>2026-12-27</dc:date>
+    <description>Checked the posts behind the guide, the timing of the mailing list and how programmers responded. Traced a reader’s 2014 launch and two attempts to adapt the businesses before Indie Hackers. Verified which of Levels’s replies Allen used and when Allen began inviting people to the forum. Compared book sales, memberships and follower counts with the timing of the launches. Kept advertising, sales, subscriptions and short peaks separate.</description>
+  </item>
+  <item>
+    <title>PostHog</title>
+    <link>https://breaks.dthree.me/posthog/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#posthog-2026-12-27</guid>
+    <dc:date>2026-12-27</dc:date>
+    <description>Checked how the founders could pitch a different product after scrapping the survey and followed one developer from login tracking to surveys. The 60% figure covers early trials. The 90% figure covers later revenue across products. Separated the May 2021 free offer from the June report of excess demand. The chart redesign dates to July. PostHog wanted five references and had about ten by November. The fifth sale is undated. Checked how replay bills grew, who paid most and why PostHog hired more support staff. PostHog gives conflicting dates for the $15 million investment. The two rounds totaling $145 million in 2025 exclude an earlier round.</description>
+  </item>
+  <item>
     <title>Snaptic</title>
     <link>https://breaks.dthree.me/snaptic/</link>
     <guid isPermaLink="false">https://breaks.dthree.me/updates/#snaptic-2026-12-27</guid>
@@ -54,20 +68,6 @@
     <guid isPermaLink="false">https://breaks.dthree.me/updates/#listen-labs-2026-12-26</guid>
     <dc:date>2026-12-26</dc:date>
     <description>We traced the survey demo to 2023 and confirmed a founding engineer joined before the Austin pitch. The contest marker dates access to buyers before the vote. The 2025 marker dates rising demand. First contract dates are unknown. We checked repeat use and what Salesforce offered after the purchase.</description>
-  </item>
-  <item>
-    <title>Pieter Levels</title>
-    <link>https://breaks.dthree.me/pieter-levels/</link>
-    <guid isPermaLink="false">https://breaks.dthree.me/updates/#pieter-levels-2026-12-26</guid>
-    <dc:date>2026-12-26</dc:date>
-    <description>Checked what two founders who tried the monthly launch plan reported. Corrected who mentioned Nomad List in the launch discussion. A commenter was describing his own site, Transparent Startups. Verified the listing on the original Indie Hackers homepage, matched two replies to the saved profile and checked when Allen was inviting readers to the forum. Traced the move from music to software, the paid chat and what Indie Hackers borrowed. Checked the timing of book preorders. Checked why Levels missed his launch target and how other founders used his example. Added memberships and book sales alongside follower counts and financial histories. Separated book sales from evidence of adoption. Distinguished one-time orders from lifetime spending on subscriptions. Clarified when job board sales fell. Verified the ads and product links, the earlier Hacker News post and the timing of the jobs proposal. Used calendar sales for May 2019. Separated Photo AI’s one-day spike from monthly rates and the eight-source total.</description>
-  </item>
-  <item>
-    <title>PostHog</title>
-    <link>https://breaks.dthree.me/posthog/</link>
-    <guid isPermaLink="false">https://breaks.dthree.me/updates/#posthog-2026-12-26</guid>
-    <dc:date>2026-12-26</dc:date>
-    <description>Traced how the chart led to replaying visits and how small bills could grow. Separated the May 2021 free offer from the June report of excess demand. July dates the chart redesign. Five was the target for customer references and by November PostHog had about ten. The date of the fifth sale is unknown. Checked when PostHog began recommending its own servers, who paid most and why it hired more support staff. PostHog gives conflicting dates for the $15 million investment. The $145 million announced in two rounds in 2025 excludes an earlier round.</description>
   </item>
   <item>
     <title>shadcn/ui</title>
