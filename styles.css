@@ -219,8 +219,8 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .bq{max-width:var(--tx);font-size:15px;line-height:23px}.bq dt{color:var(--t2);font-size:13px;line-height:18px;margin-bottom:3px}.bq dd+dt{margin-top:12px}.bq dd>div+div{margin-top:var(--sm)}.bq p{display:inline}
 .tag{display:inline-block;margin-right:9px;padding:0 8px;border-radius:6px;background:var(--s2);font-size:13px;line-height:21px;font-weight:550;white-space:nowrap}.tag:hover{background:var(--line2)}.gold .tag{background:color-mix(in oklab,var(--t1) 11%,transparent)}.gold .tag:hover{background:color-mix(in oklab,var(--t1) 18%,transparent)}
 /* Both accounts use the same text column and rhythm. The header inherits .mr. */
-.gold>.brief{padding-bottom:14px}
-.gold .bq,.gold .evn,.gold .bt{font-size:14px;line-height:21px;overflow-wrap:anywhere;text-wrap:pretty}
+.gold>.brief{padding-bottom:14px}.gold>.brief p{max-width:var(--tx)}
+.gold .brief,.gold .bq,.gold .evn,.gold .bt{font-size:14px;line-height:21px;overflow-wrap:anywhere;text-wrap:pretty}
 .gold .bq dt{margin:0 0 1px;font-weight:550}
 .gold .bq dd+dt{margin-top:9px}
 /* The text runs beside the picture, then under it. */
@@ -378,7 +378,7 @@ body.filtering .side{
  .mr{grid-template-columns:22px 62px minmax(0,1fr);gap:1px 10px;font-size:15px;line-height:21px}.mr time{font-size:13px;line-height:22px}
  .md .fig{min-width:clamp(120px,110px*var(--r),200px)}
  /* The panel's picture comes right after the sentence it belongs to. */
- .m.gold{padding-bottom:16px}.gold>.mx:not([hidden]){display:flex;flex-direction:column}.gold .mx .in{display:contents}.gold .mx .in>*,.gold .mx .bq>*{order:3;margin-left:var(--x)}.gold .mx .bq{display:contents}.gold .mx .bq>:nth-child(-n+2){order:1}.gold .bq,.gold .evn,.gold .bt{font-size:15px;line-height:22px}.fig.bm{order:2;float:none;width:auto;margin:12px 0 0 var(--x)}.fig.bm .mb{width:min(100%,190px*var(--r))}
+ .m.gold{padding-bottom:16px}.gold>.mx:not([hidden]){display:flex;flex-direction:column}.gold .mx .in{display:contents}.gold .mx .in>*,.gold .mx .bq>*{order:3;margin-left:var(--x)}.gold .mx .bq{display:contents}.gold .mx .bq>:nth-child(-n+2){order:1}.gold .brief,.gold .bq,.gold .evn,.gold .bt{font-size:15px;line-height:22px}.fig.bm{order:2;float:none;width:auto;margin:12px 0 0 var(--x)}.fig.bm .mb{width:min(100%,190px*var(--r))}
  .src{padding:8px 4px;margin:-8px 0}
  .sim .grid,.grid{grid-template-columns:minmax(0,1fr)}
 }
