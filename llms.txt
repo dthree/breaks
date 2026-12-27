@@ -15,12 +15,12 @@
 - [Designjoy](https://breaks.dthree.me/designjoy/): How did a designer’s weekend project reach a reported $5 million in sales over eight years?
 - [Fluidstack](https://breaks.dthree.me/fluidstack/): How did Fluidstack go from renting out idle PCs to helping AI labs build and run billion-dollar data centers?
 - [General Intuition](https://breaks.dthree.me/general-intuition/): How did the founder of a video game recording app win backing for an AI lab at a $6.2 billion valuation?
-- [Humane](https://breaks.dthree.me/humane/): How did Humane raise $230 million from 2020 to 2023, before the Ai Pin went on sale?
+- [Humane](https://breaks.dthree.me/humane/): How did Humane raise $230 million in three rounds before its clip-on computer went on sale?
 - [Listen Labs](https://breaks.dthree.me/listen-labs/): How did Listen Labs turn an AI interviewer into a research service Salesforce bought for about $1.9 billion?
 - [Pieter Levels](https://breaks.dthree.me/pieter-levels/): How did Pieter Levels follow a million-dollar year on his job board with a reported $100,000 a month in AI subscriptions?
 - [PostHog](https://breaks.dthree.me/posthog/): How did PostHog turn a free click tracker into $100 million in annual recurring revenue?
 - [shadcn/ui](https://breaks.dthree.me/shadcn-ui/): How did one developer’s free design kit win over app builders and inspire a rival?
-- [Snaptic](https://breaks.dthree.me/snaptic/): How did an animator get 8,643 people to pledge nearly $430,000 for an unreleased game?
+- [Snaptic](https://breaks.dthree.me/snaptic/): How did an animator turn short cartoons into a game with nearly $430,000 in Kickstarter pledges?
 - [Substrate](https://breaks.dthree.me/substrate/): How did two brothers new to chipmaking build a prototype X-ray printer and raise over $100 million?
 - [Thinking Machines Lab](https://breaks.dthree.me/thinking-machines/): How did Mira Murati’s AI lab raise $2 billion before announcing its first product?
 - [Tibo](https://breaks.dthree.me/tibo/): How did Tibo go from helping researchers write code to leading the team rebuilding ChatGPT in under two years?
