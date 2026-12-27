@@ -7,6 +7,13 @@
   <language>en</language>
   <atom:link href="https://breaks.dthree.me/feed.xml" rel="self" type="application/rss+xml"/>
   <item>
+    <title>Snaptic</title>
+    <link>https://breaks.dthree.me/snaptic/</link>
+    <guid isPermaLink="false">https://breaks.dthree.me/updates/#snaptic-2026-12-27</guid>
+    <dc:date>2026-12-27</dc:date>
+    <description>We checked the door frame, wall and controller jokes against viewer comments. Dated TikTok requests preceded the YouTube surge. The timing of the YouTube comments is less precise. We compared design and footage pledges with basic copies at nine points, including before the Steam demo. The first breakdown comes after the six-hour announcement. We matched eight cartoons across TikTok and YouTube, added early subscriber counts and traced larger pledges through the campaign. Snaptic announced an August playtest before the public Steam demo. Earlier checks separated posts from later counts, dated the November 5 reward comparison and allowed for extra pledges on both basic offers.</description>
+  </item>
+  <item>
     <title>Cursor</title>
     <link>https://breaks.dthree.me/cursor/</link>
     <guid isPermaLink="false">https://breaks.dthree.me/updates/#cursor-2026-12-26</guid>
@@ -68,13 +75,6 @@
     <guid isPermaLink="false">https://breaks.dthree.me/updates/#shadcn-ui-2026-12-26</guid>
     <dc:date>2026-12-26</dc:date>
     <description>Traced how companies came to distribute their own code and what one recipient changed. Checked the dates behind the directory’s growth and which part of the idea Chakra borrowed. Kept the distinction between the Vercel collaboration and job, and the checks on unused starter files and repeat downloads.</description>
-  </item>
-  <item>
-    <title>Snaptic</title>
-    <link>https://breaks.dthree.me/snaptic/</link>
-    <guid isPermaLink="false">https://breaks.dthree.me/updates/#snaptic-2026-12-26</guid>
-    <dc:date>2026-12-26</dc:date>
-    <description>We compared design and footage pledges with basic copies at nine points, including before the Steam demo. The first breakdown comes after the six-hour announcement. We matched eight cartoons across TikTok and YouTube, added early subscriber counts and traced larger pledges through the campaign. Snaptic announced an August playtest before the public Steam demo. Earlier checks separated posts from later counts, dated the November 5 reward comparison and allowed for extra pledges on both basic offers.</description>
   </item>
   <item>
     <title>Substrate</title>

@@ -12,17 +12,17 @@
 ## Stories
 
 - [Cursor](https://breaks.dthree.me/cursor/): How did four MIT friends get millions of programmers to use their AI code editor and big companies to buy it?
-- [Designjoy](https://breaks.dthree.me/designjoy/): How did a one-person design studio pass $1 million in annual sales and become a model for other founders?
-- [Fluidstack](https://breaks.dthree.me/fluidstack/): How did Fluidstack go from renting out idle PCs to helping AI labs build and run billion-dollar data centers?
+- [Designjoy](https://breaks.dthree.me/designjoy/): How did one designer sell over $1 million of work in a year while promising unlimited requests?
+- [Fluidstack](https://breaks.dthree.me/fluidstack/): How did Fluidstack go from renting out idle PCs to helping build and run billion-dollar AI data centers?
 - [General Intuition](https://breaks.dthree.me/general-intuition/): How did a free video game recorder lead to an AI lab valued at a reported $6.2 billion?
 - [Humane](https://breaks.dthree.me/humane/): How did Humane raise $230 million in three rounds before anyone could order its clip-on computer?
 - [Listen Labs](https://breaks.dthree.me/listen-labs/): How did Listen Labs turn an AI interviewer into a research service Salesforce bought for about $1.9 billion?
 - [Pieter Levels](https://breaks.dthree.me/pieter-levels/): Why did other founders copy the way Pieter Levels built businesses without investors?
 - [PostHog](https://breaks.dthree.me/posthog/): How did a free click tracker grow into a toolkit with $100 million in annual recurring revenue?
 - [shadcn/ui](https://breaks.dthree.me/shadcn-ui/): How did one developer’s free design kit become a common way to share code for websites?
-- [Snaptic](https://breaks.dthree.me/snaptic/): How did an animator turn short cartoons into a game with nearly $430,000 in Kickstarter pledges?
+- [Snaptic](https://breaks.dthree.me/snaptic/): How did an animator get nearly $430,000 in Kickstarter pledges for a video game?
 - [Substrate](https://breaks.dthree.me/substrate/): How did two brothers new to chipmaking build a prototype X-ray printer and raise over $100 million?
 - [Thinking Machines Lab](https://breaks.dthree.me/thinking-machines/): How did a new AI lab raise $2 billion before announcing its first product?
 - [Tibo](https://breaks.dthree.me/tibo/): How did Tibo come to lead the team rebuilding ChatGPT around a tool for programmers?
-- [TypeSafe AI](https://breaks.dthree.me/typesafe-jev/): How did TypeSafe AI’s first public model get into other products and inspire a rival service from OpenAI in three weeks?
+- [TypeSafe AI](https://breaks.dthree.me/typesafe-jev/): Why did OpenAI build a rival to an AI that couldn’t write a sentence?
 - [Wordle](https://breaks.dthree.me/wordle/): How did Wordle go from a game for two to millions guessing the same word every day?
