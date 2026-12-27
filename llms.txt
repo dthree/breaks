@@ -21,7 +21,7 @@
 - [PostHog](https://breaks.dthree.me/posthog/): How did PostHog turn a free click tracker into $100 million in annual recurring revenue?
 - [shadcn/ui](https://breaks.dthree.me/shadcn-ui/): How did one developer’s side project become the default design kit for two AI app builders?
 - [Snaptic](https://breaks.dthree.me/snaptic/): How did an animator get 8,643 people to pledge nearly $430,000 for an unreleased game?
-- [Substrate](https://breaks.dthree.me/substrate/): How did the founder of a failed sleep tracker company raise over $100 million to make computer chips?
+- [Substrate](https://breaks.dthree.me/substrate/): How did two brothers new to chipmaking build a prototype X-ray printer and raise over $100 million?
 - [Thinking Machines Lab](https://breaks.dthree.me/thinking-machines/): How did Mira Murati’s AI lab raise $2 billion before announcing its first product?
 - [Tibo](https://breaks.dthree.me/tibo/): How did Tibo go from helping OpenAI researchers write code to overseeing ChatGPT in under two years?
 - [TypeSafe AI](https://breaks.dthree.me/typesafe-jev/): How did TypeSafe AI go from launching its first model to announcing a $7.5 billion valuation in 24 days?

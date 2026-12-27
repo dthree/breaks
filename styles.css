@@ -386,7 +386,8 @@ body.filtering .side{
  .th button{width:clamp(72px,22vw,92px);flex:none}
  .ca,.steps .consequence{font-size:15px;line-height:21px}
  .steps b{font-size:16px;line-height:21px}
- .steps a{--inset:13px}\n .step-tags{font-size:14px;line-height:19px}
+ .steps a{--inset:13px}
+ .step-tags{font-size:14px;line-height:19px}
  .nt td,.nt th{padding-inline-end:10px}
  .outcome,.compare,.review{margin-left:0}
  .mr{grid-template-columns:22px 62px minmax(0,1fr);gap:1px 10px;font-size:15px;line-height:21px}.mr time{font-size:13px;line-height:22px}
