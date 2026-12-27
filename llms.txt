@@ -14,7 +14,7 @@
 - [Cursor](https://breaks.dthree.me/cursor/): How did four MIT friends get millions of programmers to use their AI code editor and big companies to buy it?
 - [Designjoy](https://breaks.dthree.me/designjoy/): How did a one-person design studio pass $1 million in annual sales and become a model for other founders?
 - [Fluidstack](https://breaks.dthree.me/fluidstack/): How did Fluidstack go from renting out idle PCs to helping AI labs build and run billion-dollar data centers?
-- [General Intuition](https://breaks.dthree.me/general-intuition/): How did the founder of a video game recording app win backing for an AI lab at a reported $6.2 billion valuation?
+- [General Intuition](https://breaks.dthree.me/general-intuition/): How did a free video game recorder lead to an AI lab valued at a reported $6.2 billion?
 - [Humane](https://breaks.dthree.me/humane/): How did Humane raise $230 million in three rounds before its clip-on computer went on sale?
 - [Listen Labs](https://breaks.dthree.me/listen-labs/): How did Listen Labs turn an AI interviewer into a research service Salesforce bought for about $1.9 billion?
 - [Pieter Levels](https://breaks.dthree.me/pieter-levels/): Why did other founders copy the way Pieter Levels built businesses without investors?
