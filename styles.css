@@ -174,6 +174,20 @@ h3{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 .steps .ic{position:absolute;top:calc(var(--inset) + 2px);left:var(--inset);stroke:var(--brk2)}
 .steps b{font-size:15px;line-height:20px;font-weight:650;text-wrap:pretty;margin-top:6px}
 .steps .consequence{color:var(--t2);font-size:14px;line-height:20px;margin-top:5px;text-wrap:pretty}
+/* Each tag belongs to one moment. Only the whole card is interactive. */
+.step-tags{display:block;min-width:0;padding-top:11px;font-size:13px;line-height:18px}
+.step-label{display:block;color:var(--t2);font-weight:550;margin-bottom:4px}
+.step-list{display:flex;flex-wrap:wrap;gap:4px}
+.step-tag{max-width:100%;padding:2px 7px;border-radius:5px;background:var(--s2);font-weight:500;text-wrap:pretty}
+.step-tags[data-role=gained] .step-tag{background:color-mix(in oklab,var(--brk) 15%,var(--bg))}
+.step-tags[data-unknown] .step-tag{padding:0;background:none;font-weight:400}
+@supports(grid-template-rows:subgrid){
+ /* Line up adjacent labels. A missing consequence takes no space on its own. */
+ .steps li,.steps a{grid-row:span 5;grid-template-rows:subgrid;row-gap:0}
+ .steps a{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
+ .steps [data-role=how]{grid-row:4}
+ .steps [data-role=gained]{grid-row:5}
+}
 /* Center each arrow in the gap. Switch the whole sequence together so it never wraps mid-story. */
 .steps li:not(:last-child)::after{
  content:"";position:absolute;pointer-events:none;width:16px;height:14px;margin:auto;
@@ -372,7 +386,7 @@ body.filtering .side{
  .th button{width:clamp(72px,22vw,92px);flex:none}
  .ca,.steps .consequence{font-size:15px;line-height:21px}
  .steps b{font-size:16px;line-height:21px}
- .steps a{--inset:13px}
+ .steps a{--inset:13px}\n .step-tags{font-size:14px;line-height:19px}
  .nt td,.nt th{padding-inline-end:10px}
  .outcome,.compare,.review{margin-left:0}
  .mr{grid-template-columns:22px 62px minmax(0,1fr);gap:1px 10px;font-size:15px;line-height:21px}.mr time{font-size:13px;line-height:22px}
