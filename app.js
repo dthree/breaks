@@ -391,13 +391,16 @@ const el = $('[data-chart]');
 if (el && data?.series.length) chart(el, data);
 
 function chart(el, o) {
-  const ev = o.moments.map(e => ({...e, t: D(e.date)})), main = Math.max(0, ev.findIndex(e => e.main)), named = ev.some(e => e.nth);
+  const events = o.moments.map((e, index) => ({...e, index, t: D(e.date)}));
+  let ev = events, main = Math.max(0, ev.findIndex(e => e.main)), named = ev.some(e => e.nth);
   // A unit is necessary but not sufficient. An annual flow and a balance
   // on December 31 are different observations even in the same currency.
   function measure(s) {
     const text = (s.label + ' ' + (s.unit || '')).toLowerCase();
     if (s.total) return 'step';
     if (/\b(rank(?:ing)?s?|chart position)\b/.test(text)) return 'rank';
+    // A published lower bound cannot establish a minimum between reports.
+    if (s.suffix?.trim() === '+' || /^over\b/i.test(s.prefix)) return 'nearest';
     if (/\b(revenues?|sales|arr|mrr|valuation|book value|annual|yearly|year[- ]end|cash on hand|each (?:year|month|week)|installations|companies signed up|completed month|point[- ]in[- ]time)\b/.test(text)) return 'nearest';
     return 'continuous';
   }
@@ -405,41 +408,35 @@ function chart(el, o) {
     const mode = measure(s);
     return {...s, i, mode, prefix: s.prefix || (mode === 'rank' ? '#' : ''), suffix: s.suffix || ''};
   });
-  // The first authored measure leads the chart. Other units remain in the dated data table.
+  // Keep the first authored comparison together. Offer each other measure once.
   const comparable = s => {
     const period = s.label.toLowerCase().match(/\b(daily|monthly|weekly|annual|annualized|yearly|book value|valuation|recurring|total sales)\b/)?.[0];
     return JSON.stringify([s.unit || s.label, s.prefix, s.suffix, s.mode, period]);
   };
-  const key = comparable(series[0]);
-  const active = series.filter(s => comparable(s) === key);
-  el.dataset.activeSeries = JSON.stringify(active.map(s => s.i));
-  // Keep each number attached to its observation. A high need not be the
-  // last reading, and an undisclosed addition is not a recorded balance.
-  const summaries = active.map(s => {
-    const points = s.unit === 'popularity' ? [] : s.points.filter(p => !s.total || p.add != null);
-    if (points.length < 2) return {s, points};
-    const high = Math.max(...points.map(p => p.v));
-    if (s.mode !== 'rank' && high > 0 && high >= 1.5 * points.at(-1).v) {
-      const peaks = points.filter(p => p.v === high);
-      return {s, points: [peaks[0]], peak: true, tied: peaks.length > 1};
-    }
-    return {s, points: [points[0], points.at(-1)]};
-  });
-  const periods = summaries.filter(r => r.points.length).map(r => r.points.map(p => p.d).join('/'));
-  const dated = new Set(periods).size > 1;
-  const legend = ({s, points, peak, tied}) => {
-    const head = peak ? 'highest shown ' : '';
-    const value = p => html(compact(p.v, s));
-    if (!dated) return `<b>${head}${points.map(value).join(' to ')}</b>`;
-    const readings = points.map(p => {
-      const prep = p.d.length === 10 ? 'on' : 'in';
-      return `<span><b>${head}${value(p)}</b>${tied ? ', first' : ''} ${prep} <time datetime="${p.d}">${when(p.d)}</time></span>`;
-    });
-    return `<span class="lg-values">${readings.join(' · ')}</span>`;
-  };
+  const groups = new Map();
+  for (const s of series) {
+    const key = comparable(s);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  }
+  const views = [...groups.values()];
+  let active = views[0];
+  const choices = views.length < 2 ? '' : `<label class="measure">Measure <span class="choice">
+    <select data-measure aria-controls="series-plot">${views.map(group =>
+      `<option value="${group[0].i}" data-series="${JSON.stringify(group.map(s => s.i))}">${curly(group[0].label)}${group.length > 1 ? ' + ' + (group.length - 1) + ' more' : ''}</option>`
+    ).join('')}</select><span aria-hidden="true" class="measure-count"></span></span></label>`;
   // All measures keep the full event axis, even when a measure ends early.
   const dates = [...ev.map(e => e.date), ...series.flatMap(s => s.points.map(p => p.d))];
-  const ts = [...new Set(dates.map(D))].sort((a, b) => a - b), a = ts[0], b = ts.at(-1);
+  // Both endpoints come from the record. Preserve month and year labels.
+  const calendar = new Map();
+  for (const date of dates) {
+    const t = D(date);
+    if (!calendar.has(t) || calendar.get(t).length > date.length) calendar.set(t, date);
+  }
+  const ts = [...calendar.keys()].sort((a, b) => a - b);
+  let a = ts[0], b = ts.at(-1), zoomed = false, suggestion;
+  const within = t => a <= t && t <= b;
+  const samples = s => zoomed ? s.points.filter(p => within(D(p.d))) : s.points;
   const notes = series.filter(s => s.note || s.fromBreak).map(s => {
     const first = s.points[0];
     const gap = s.fromBreak ? `No reading for ${when(s.fromBreak)}. The first was ${html(full(first.v, s))} on ${when(first.d)}. ` : '';
@@ -449,20 +446,105 @@ function chart(el, o) {
     series.some(s => s.mode === 'continuous') && '≈ marks an estimate between readings.',
     series.some(s => s.mode === 'nearest' || s.mode === 'rank') && 'A second date identifies the nearest recorded figure.',
     series.some(s => s.mode === 'rank') && 'First place is at the top.',
+    o.scale === 'tens' && 'On a log scale, equal distances represent equal ratios. Zero, where shown, sits below the positive values.',
     'A dash means no figure is available.'].filter(Boolean).join(' ');
   const rows = series.flatMap(s => s.points.map(p => {
     const amount = !s.total ? full(p.v, s) : p.add == null ? 'Undisclosed' : full(p.add, s) + (p.v === p.add ? '' : `, ${full(p.v, s)} in all`);
     return `<tr><td><time datetime="${p.d}">${when(p.d)}</time></td><td>${curly(s.label)}</td><td>${html(amount)}</td><td><a href="${html(p.u)}" target="_blank" rel="noopener">${curly(p.t)}</a></td></tr>`;
   })).join('');
-  el.innerHTML = `<div class="lg"><button type="button" class="src" aria-expanded="false" aria-controls="chart-data">Data and sources</button></div><div class="pw" id="series-plot"></div><div class="ntw" id="chart-data" role="region" aria-label="Chart data and sources" tabindex="0" hidden><p class="nn">${help}</p>${notes}<table class="nt"><thead><tr><th>Date</th><th>Measure</th><th>Value</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  el.innerHTML = `<div class="lg"><div class="chart-tools">${choices}<button type="button" data-zoom aria-controls="series-plot" aria-expanded="false" hidden>Zoom in</button></div>
+    <div class="range" hidden><label>From <select data-from aria-controls="series-plot"></select></label><label>To <select data-to aria-controls="series-plot"></select></label></div>
+    <button type="button" class="src" aria-expanded="false" aria-controls="chart-data">Data and sources</button></div><div class="pw" id="series-plot"></div><div class="ntw" id="chart-data" role="region" aria-label="Chart data and sources" tabindex="0" hidden><p class="nn">${help}</p>${notes}<table class="nt"><thead><tr><th>Date</th><th>Measure</th><th>Value</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   const pw = $('.pw', el), tg = $('.src', el), tb = $('.ntw', el);
+  const zoom = $('[data-zoom]', el), range = $('.range', el);
+  const startDate = $('[data-from]', range), endDate = $('[data-to]', range);
   tg.onclick = e => {
     e.stopPropagation(); // The site also delegates source disclosures.
     tb.hidden = !tb.hidden;
     tg.setAttribute('aria-expanded', !tb.hidden);
   };
-  tg.parentElement.classList.toggle('dated', dated);
-  tg.insertAdjacentHTML('beforebegin', summaries.map(r => `<span data-series="${r.s.i}" data-mode="${r.s.mode}"><i class="k${r.s.i}"></i>${curly(r.s.label)} ${legend(r)}</span>`).join(''));
+  function updateLegend() {
+    el.dataset.activeSeries = JSON.stringify(active.map(s => s.i));
+    if (picker) $('.measure-count', el).textContent = `${picker.selectedIndex + 1} of ${views.length}`;
+    $$(':scope > span[data-series]', tg.parentElement).forEach(e => e.remove());
+    // Keep each number attached to its observation. A high need not be the
+    // last reading, and an undisclosed addition is not a recorded balance.
+    const summaries = active.map(s => {
+      const points = s.unit === 'popularity' ? [] : samples(s).filter(p => !s.total || p.add != null);
+      if (points.length < 2) return {s, points};
+      const high = Math.max(...points.map(p => p.v));
+      if (s.mode !== 'rank' && high > 0 && high >= 1.5 * points.at(-1).v) {
+        const peaks = points.filter(p => p.v === high);
+        return {s, points: [peaks[0]], peak: true, tied: peaks.length > 1};
+      }
+      return {s, points: [points[0], points.at(-1)]};
+    });
+    const periods = summaries.filter(r => r.points.length).map(r => r.points.map(p => p.d).join('/'));
+    const dated = new Set(periods).size > 1;
+    const legend = ({s, points, peak, tied}) => {
+      if (zoomed && !samples(s).some(p => !s.total || p.add != null)) return '<b>No readings in this period</b>';
+      const head = peak ? 'highest shown ' : '';
+      // A narrowed comparison must not describe a real change as flat.
+      const tiedLabels = zoomed && points.length === 2 && points[0].v !== points[1].v &&
+        compact(points[0].v, s) === compact(points[1].v, s);
+      const value = p => html(tiedLabels ? full(p.v, s) : compact(p.v, s));
+      if (!dated) return `<b>${head}${points.map(value).join(' to ')}</b>`;
+      const readings = points.map(p => {
+        const prep = p.d.length === 10 ? 'on' : 'in';
+        return `<span><b>${head}${value(p)}</b>${tied ? ', first' : ''} ${prep} <time datetime="${p.d}">${when(p.d)}</time></span>`;
+      });
+      return `<span class="lg-values">${readings.join(' · ')}</span>`;
+    };
+    tg.parentElement.classList.toggle('dated', dated);
+    tg.insertAdjacentHTML('beforebegin', summaries.map((r, slot) => `<span data-series="${r.s.i}" data-mode="${r.s.mode}"><i class="k${slot}"></i>${curly(r.s.label)} ${legend(r)}</span>`).join(''));
+  }
+  const picker = $('select[data-measure]', el);
+  if (picker) picker.onchange = () => {
+    const next = views[picker.selectedIndex];
+    if (!next || next === active) return;
+    if (document.activeElement === $('.plot', pw)) picker.focus({preventScroll: true});
+    hide();
+    active = next;
+    updateLegend();
+    draw();
+  };
+  // A close view is a deliberate date selection. Switching measures
+  // never recenters or resets it, even when the new measure has no data.
+  function setRange(start, end) {
+    hide();
+    zoomed = start != null;
+    a = zoomed ? start : ts[0];
+    b = zoomed ? end : ts.at(-1);
+    if (zoomed) {
+      if (!startDate.options.length) {
+        const options = ts.map(t => `<option value="${html(calendar.get(t))}">${html(when(calendar.get(t)))}</option>`).join('');
+        startDate.innerHTML = endDate.innerHTML = options;
+      }
+      el.dataset.from = startDate.value = calendar.get(a);
+      el.dataset.to = endDate.value = calendar.get(b);
+      ts.forEach((t, i) => {
+        startDate.options[i].disabled = t >= b;
+        endDate.options[i].disabled = t <= a;
+      });
+    } else {
+      delete el.dataset.from;
+      delete el.dataset.to;
+    }
+    range.hidden = !zoomed;
+    zoom.textContent = zoomed ? 'Full history' : 'Zoom in';
+    zoom.setAttribute('aria-expanded', zoomed);
+    ev = zoomed ? events.filter(e => within(e.t)) : events;
+    act = main = Math.max(0, ev.findIndex(e => e.main));
+    named = ev.some(e => e.nth);
+    updateLegend();
+    draw();
+  }
+  zoom.onclick = () => {
+    if (zoomed) setRange();
+    else if (suggestion) setRange(...suggestion);
+  };
+  startDate.onchange = endDate.onchange = () => setRange(D(startDate.value), D(endDate.value));
+  updateLegend();
   // From the top down: the break names, the icons, then the lines. Each has its own row, so nothing can sit on top of a name.
   let NAMES = 0, ICONS, STEM, TOP;
   let act = main, xs = [], pos = [], names = [], W = 0, lines = [], readings = [], dots = [], guide, fl, xOf, yOf, tOf, cut, t0, t1, bot;
@@ -474,6 +556,65 @@ function chart(el, o) {
     const lo = w[0] / 2, hi = W - w.at(-1) / 2 - off.at(-1); return g.flatMap(b => Array(b.n).fill(Math.max(lo, Math.min(hi, b.s / b.n)))).map((y, i) => y + off[i]);
   };
 
+  function scaleFor(group, yb, plotH) {
+    // One compatible group, one scale. Ranked positions improve upwards.
+    const firstSeries = group[0], rank = firstSeries.mode === 'rank';
+    const values = group.flatMap(s => s.points.filter(p => !s.total || p.add != null).map(p => p.v));
+    const high = Math.max(1, ...values), low = Math.min(0, ...values);
+    const tens = !rank && o.scale === 'tens' && values.every(v => v >= 0) && values.some(v => v > 0);
+    const bottom = tens ? Math.floor(Math.log10(Math.min(...values.filter(v => v > 0)))) - Number(values.includes(0)) : low;
+    const top = tens ? Math.max(bottom + 1, Math.log10(high)) : high;
+    const height = plotH - 9;
+    const scale = v => {
+      if (rank) return yb - height + height * (v - 1) / Math.max(1, high - 1);
+      const level = tens ? v > 0 ? Math.log10(v) : bottom : v;
+      return yb - height * (level - bottom) / (top - bottom);
+    };
+    const steps = [];
+    if (rank) steps.push(...(high > 1 ? [1, high] : [1]));
+    else if (tens) {
+      const stride = Math.ceil((top - bottom) / 4);
+      for (let k = Math.floor(top); k > bottom; k -= stride) steps.unshift(10 ** k);
+      if (values.includes(0)) steps.unshift(0);
+    } else {
+      const raw = (high - low) / 3, m = 10 ** Math.floor(Math.log10(raw));
+      const step = [1, 2, 2.5, 5, 10].find(k => k * m >= raw) * m;
+      for (let v = Math.ceil(low / step) * step; v <= high; v += step) {
+        if (v > low && (v - low) * height / (high - low) >= 16) steps.push(v);
+      }
+    }
+    const said = v => compact(v, firstSeries);
+    const gut = steps.length ? Math.ceil(Math.max(...steps.map(v => wide(said(v), 12)))) + 7 : 0;
+    return {scale, steps, said, tens, gut};
+  }
+
+  // A small number of distant points already fills the available space.
+  // When dates crowd together, offer the busiest stretch, preferring the
+  // most recent on ties. Both ends can then move to any authored date.
+  function closeRange() {
+    const days = readings.filter((p, i) => !i || p.t !== readings[i - 1].t);
+    const n = days.length;
+    if (n < 2) return;
+    const width = xOf(b) - xOf(a);
+    const span = days.at(-1).x - days[0].x;
+    const narrow = span < Math.min(180, width * .65);
+    const crowded = days.some((p, i) => i && p.x - days[i - 1].x < 14);
+    if (!narrow && !crowded) return;
+    // Fit the entire observed run when the available pixels can
+    // separate its dates. A short daily run need not lose its start.
+    const length = days.at(-1).t - days[0].t;
+    if (narrow && days.every((p, i) => !i || width * (p.t - days[i - 1].t) / length >= 3)) {
+      return [days[0].t, days.at(-1).t];
+    }
+    const count = Math.min(12, n - 1);
+    if (count < 2) return;
+    let best = 0;
+    for (let i = 1; i + count <= n; i++) {
+      if (days[i + count - 1].t - days[i].t <= days[best + count - 1].t - days[best].t) best = i;
+    }
+    return [days[best].t, days[best + count - 1].t];
+  }
+  let unwire;
   function draw() {
     W = Math.floor(el.clientWidth); if (!W) return;
     const phone = W < 500, plotH = phone ? 96 : 104;
@@ -507,43 +648,30 @@ function chart(el, o) {
     NAMES = nameRows.length ? (nameRows.length - 1) * rowHeight + 20 : 0;
     ICONS = NAMES + (named ? 28 : 11); STEM = ICONS + 11; TOP = STEM + 8;
     const yb = TOP + plotH, H = yb + 20;
-    // One compatible group, one scale. Ranked positions improve upwards.
-    const firstSeries = active[0], rank = firstSeries.mode === 'rank';
-    const values = active.flatMap(s => s.points.filter(p => !s.total || p.add != null).map(p => p.v));
-    const high = Math.max(1, ...values), low = Math.min(0, ...values);
-    const tens = !rank && o.scale === 'tens' && values.every(v => v >= 0) && values.some(v => v > 0);
-    const bottom = tens ? Math.floor(Math.log10(Math.min(...values.filter(v => v > 0)))) - Number(values.includes(0)) : low;
-    const top = tens ? Math.max(bottom + 1, Math.log10(high)) : high;
-    const height = plotH - 9;
-    yOf = v => {
-      if (rank) return yb - height + height * (v - 1) / Math.max(1, high - 1);
-      const level = tens ? v > 0 ? Math.log10(v) : bottom : v;
-      return yb - height * (level - bottom) / (top - bottom);
-    };
-    const steps = [];
-    if (rank) steps.push(...(high > 1 ? [1, high] : [1]));
-    else if (tens) {
-      const stride = Math.ceil((top - bottom) / 4);
-      for (let k = Math.floor(top); k > bottom; k -= stride) steps.unshift(10 ** k);
-    } else {
-      const raw = (high - low) / 3, m = 10 ** Math.floor(Math.log10(raw));
-      const step = [1, 2, 2.5, 5, 10].find(k => k * m >= raw) * m;
-      for (let v = Math.ceil(low / step) * step; v <= high; v += step) {
-        if (v > low && (v - low) * height / (high - low) >= 16) steps.push(v);
-      }
-    }
-    const said = v => compact(v, firstSeries);
-    const gut = steps.length ? Math.ceil(Math.max(...steps.map(v => wide(said(v), 12)))) + 7 : 0;
+    // A wider value label must never shift the dates or undo an axis
+    // break. Reserve the same gutter across all views at this font size.
+    const axes = views.map(group => scaleFor(group, yb, plotH));
+    const gut = Math.max(...axes.map(axis => axis.gut));
+    const {scale: position, steps, said, tens} = axes[views.indexOf(active)];
+    yOf = position;
     // Every long stretch with no moment, no number and no line through it is shortened and marked, so the part with the lines gets the room.
-    const drawn = o.series.flatMap(s => [D(s.points[0].d), D(s.points.at(-1).d)]), life = Math.max(...drawn) - Math.min(...drawn), cuts = [], inner = W - 22 - gut;
-    const CW = n => n ? Math.min(phone ? 66 : 110, .5 * inner / n) : 0, pxOf = () => (inner - CW(cuts.length) * cuts.length) / ((b - a - cuts.reduce((n, c) => n + c[1] - c[0], 0)) || 1);
-    const empty = ts.slice(1).map((r, i) => [ts[i], r]).filter(([p, r]) => r - p > .25 * life && !o.series.some(s => !s.dots && D(s.points[0].d) < r && D(s.points.at(-1).d) > p)).sort((p, r) => r[1] - r[0] - p[1] + p[0]);
+    const drawn = zoomed ? [a, b] : o.series.flatMap(s => [D(s.points[0].d), D(s.points.at(-1).d)]), life = Math.max(...drawn) - Math.min(...drawn), cuts = [], inner = W - 22 - gut;
+    const CW = n => n ? Math.min(phone ? 42 : 110, .5 * inner / n) : 0, pxOf = () => (inner - CW(cuts.length) * cuts.length) / ((b - a - cuts.reduce((n, c) => n + c[1] - c[0], 0)) || 1);
+    const empty = zoomed ? [] : ts.slice(1).map((r, i) => [ts[i], r]).filter(([p, r]) => r - p > .25 * life && !o.series.some(s => !s.dots && D(s.points[0].d) < r && D(s.points.at(-1).d) > p)).sort((p, r) => r[1] - r[0] - p[1] + p[0]);
     for (const g of empty) if (pxOf() * (g[1] - g[0]) > 1.25 * CW(cuts.length + 1)) cuts.push(g); else break;
-    // Several empty intervals can crowd all the measurements into a few pixels.
-    // On a phone, try their shared half-axis budget when none qualified alone.
-    if (phone && !cuts.length && empty.length > 1) {
-      const width = CW(empty.length), spans = empty.map(([p, r]) => (r - p) * pxOf());
-      if (width >= 24 && spans.every(w => w > width) && spans.reduce((a, b) => a + b, 0) > 1.25 * width * spans.length) cuts.push(...empty);
+    // On phones, shortening only the longest empty stretch can still
+    // leave months of readings in a few pixels. Try the gaps as a set.
+    // Each must be shorter than its true length at the resulting scale.
+    if (phone && life > 0) {
+      for (let n = Math.min(empty.length, Math.floor(inner / 48)); n > cuts.length; n--) {
+        const gaps = empty.slice(0, n), shortest = gaps.at(-1), width = CW(n);
+        const remaining = b - a - gaps.reduce((sum, [p, r]) => sum + r - p, 0);
+        const zoom = (inner - n * width) / remaining;
+        if (zoom > pxOf() && (shortest[1] - shortest[0]) * zoom > 1.25 * width) {
+          cuts.splice(0, cuts.length, ...gaps);
+          break;
+        }
+      }
     }
     const cw = CW(cuts.length), px = pxOf(); cuts.sort((p, r) => p[0] - r[0]);
     const x = t => { let X = 9 + gut, p = a; for (const c of cuts) { if (t <= c[0]) return X + px * (t - p); X += px * (c[0] - p); if (t < c[1]) return X + cw * (t - c[0]) / (c[1] - c[0]); X += cw; p = c[1]; } return X + px * (t - p); };
@@ -598,13 +726,15 @@ function chart(el, o) {
       // The grind and the result get a quiet name too, where that leaves the breaks alone.
       ev.forEach((e, i) => { if (nameRows.length > 1 || !e.mark || e.nth) return; const w = wide(e.mark, 12) + 16, l = Math.max(0, Math.min(W - w, pos[i] - w / 2)); if (names.every(q => q.y || l > q.r + 8 || l + w < q.l - 8)) names.push({i, l, r: l + w, f: 12, q: true, y: 0}); });
     }
-    ev.forEach((e, i) => s += `<path class="ev${e.nth ? ' bk' : ''}${e.main ? ' mn' : ''}" data-e="${i}" d="M${pos[i].toFixed(1)} ${STEM}L${xs[i].toFixed(1)} ${TOP}V${yb}"/>`);
+    ev.forEach((e, i) => s += `<path class="ev${e.nth ? ' bk' : ''}${e.main ? ' mn' : ''}" data-e="${e.index}" d="M${pos[i].toFixed(1)} ${STEM}L${xs[i].toFixed(1)} ${TOP}V${yb}"/>`);
     names.sort((a, b) => a.i - b.i); // Preserve chronological reading order after packing multiple rows.
-    names.forEach(q => s += `<path class="ev leader${q.q ? '' : ' bk'}" data-e="${q.i}" d="${q.path || `M${Math.max(q.l + 8, Math.min(q.r - 8, pos[q.i]))} ${q.y + 19}V${q.y + 21}L${pos[q.i]} ${ICONS - 9}`}"/><g class="tg${q.q ? ' q' : ''}" data-e="${q.i}"><rect x="${q.l.toFixed(1)}" y="${q.y}" width="${(q.r - q.l).toFixed(1)}" height="20" rx="6"/><text text-anchor="middle" x="${((q.l + q.r) / 2).toFixed(1)}" y="${q.y + 14}" style="font-size:${q.f}px"${q.limit ? ' textLength="' + q.limit + '" lengthAdjust="spacingAndGlyphs"' : ''}>${html(labelFor(q.i))}</text></g>`);
-    ev.forEach((e, i) => s += `<g class="ic${e.nth ? ' bk' : ''}" data-e="${i}" transform="translate(${pos[i].toFixed(1)} ${ICONS}) scale(${scale})">${e.nth ? '<circle class="bc" r="10"/>' : ''}<g transform="translate(-6.5 -6.5) scale(.5417)">${ICON[e.type || 'dot']}</g></g>`);
-    active.forEach(r => {
+    names.forEach(q => s += `<path class="ev leader${q.q ? '' : ' bk'}" data-e="${ev[q.i].index}" d="${q.path || `M${Math.max(q.l + 8, Math.min(q.r - 8, pos[q.i]))} ${q.y + 19}V${q.y + 21}L${pos[q.i]} ${ICONS - 9}`}"/><g class="tg${q.q ? ' q' : ''}" data-e="${ev[q.i].index}"><rect x="${q.l.toFixed(1)}" y="${q.y}" width="${(q.r - q.l).toFixed(1)}" height="20" rx="6"/><text text-anchor="middle" x="${((q.l + q.r) / 2).toFixed(1)}" y="${q.y + 14}" style="font-size:${q.f}px"${q.limit ? ' textLength="' + q.limit + '" lengthAdjust="spacingAndGlyphs"' : ''}>${html(labelFor(q.i))}</text></g>`);
+    ev.forEach((e, i) => s += `<g class="ic${e.nth ? ' bk' : ''}" data-e="${e.index}" transform="translate(${pos[i].toFixed(1)} ${ICONS}) scale(${scale})">${e.nth ? '<circle class="bc" r="10"/>' : ''}<g transform="translate(-6.5 -6.5) scale(.5417)">${ICON[e.type || 'dot']}</g></g>`);
+    // Colors follow the visible order. Data attributes retain the original
+    // indices, including nonadjacent series and indices beyond the palette.
+    active.forEach((r, slot) => {
       const i = r.i;
-      const points = lines[i] = r.points.map(p => ({...p, t: D(p.d), x: x(D(p.d)), y: yOf(p.v)}));
+      const points = lines[i] = samples(r).map(p => ({...p, t: D(p.d), x: x(D(p.d)), y: yOf(p.v)}));
       const xy = p => p.x.toFixed(2) + ' ' + p.y.toFixed(2);
       // Only a continuous line represents intermediate values. On a log
       // axis, interpolate in raw units and bend the path to match the marker.
@@ -619,7 +749,7 @@ function chart(el, o) {
       let solid = '', sparse = '';
       for (let k = 1; k < points.length; k++) {
         const a = points[k - 1], b = points[k];
-        if (b.gapBefore || (r.total && a.add == null)) continue;
+        if (b.gapBefore || (r.total && (a.add == null || b.add == null))) continue;
         const start = 'M' + xy(a);
         if (r.total) solid += start + 'H' + b.x.toFixed(2) + 'V' + b.y.toFixed(2);
         else if (r.mode !== 'continuous') sparse += start + 'L' + xy(b);
@@ -627,32 +757,37 @@ function chart(el, o) {
         else solid += start + segment(a, b);
       }
       s += `<path class="hl" d="${solid}${sparse}"/>`;
-      if (solid) s += `<path class="l l${i}" d="${solid}"/>`;
-      if (sparse) s += `<path class="l gap l${i}" d="${sparse}"/>`;
+      if (solid) s += `<path class="l l${slot}" data-series="${i}" d="${solid}"/>`;
+      if (sparse) s += `<path class="l gap l${slot}" data-series="${i}" d="${sparse}"/>`;
       points.forEach((q, k) => {
         if (r.total && q.add == null) return;
         const at = `cx="${q.x.toFixed(2)}" cy="${q.y.toFixed(2)}"`;
         const last = k === points.length - 1;
         if (last) s += `<circle class="hd" ${at} r="5.5"/>`;
         const radius = last ? 3.75 : points.length > W / 3 ? 1.45 : points.length > 60 ? 1.95 : 2.5;
-        s += `<circle class="d${i} obs" data-series="${i}" data-date="${q.d}" ${at} r="${radius}"/>`;
+        s += `<circle class="d${slot} obs" data-series="${i}" data-date="${q.d}" ${at} r="${radius}"/>`;
       });
     });
     readings = active.flatMap(r => lines[r.i].filter(p => !r.total || p.add != null)).sort((a, b) => a.t - b.t);
-    s += '<path class="gd"/>' + active.map(r => `<circle class="dt d${r.i}" r="4.5" style="display:none"/>`).join('');
-    const plotLabel = active.map(r => r.label).join(', ');
+    suggestion = zoomed ? null : closeRange();
+    zoom.hidden = !zoomed && !suggestion;
+    zoom.parentElement.hidden = !picker && zoom.hidden;
+    s += '<path class="gd"/>' + active.map((r, slot) => `<circle class="dt d${slot}" data-series="${r.i}" r="4.5" style="display:none"/>`).join('');
+    const plotLabel = active.map(r => r.label).join(', ') + (tens ? '. Log scale' : '') +
+      (zoomed ? `. Showing ${when(calendar.get(a))} to ${when(calendar.get(b))} only` : '');
     const help = 'Left and right move between events. Enter opens the event. Shift with left or right moves between readings. Home and End show the first and last. Up and down scroll the popup. Escape dismisses it.';
     const focus = document.activeElement === $('.plot', pw);
     // Reserve the plotted height while the SVG is replaced. Otherwise a
     // font redraw can momentarily shorten the page and move a reader below.
     pw.style.height = H + 'px';
+    unwire?.();
     pw.innerHTML = `<svg class="plot" tabindex="0" role="group" aria-label="${html(plotLabel)}. ${help}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg><div class="fl" role="status" aria-atomic="true" hidden></div>`;
     guide = $('.gd', pw); dots = $$('.dt', pw); fl = $('.fl', pw);
     const svg = $('.plot', pw);
-    wire(svg);
+    unwire = wire(svg);
     if (focus) svg.focus({preventScroll: true});
   }
-  const mark = i => $$('[data-e]', pw).forEach(n => n.classList.toggle('on', +n.dataset.e === i));
+  const mark = i => $$('[data-e]', pw).forEach(n => n.classList.toggle('on', +n.dataset.e === ev[i]?.index));
   addEventListener('step', x => mark(ev.findIndex(e => e.id === x.detail)));
 
   // The first day of a month is an axis position, not an event date.
@@ -691,8 +826,9 @@ function chart(el, o) {
     }
     // Scrolling an above-plot popup in mobile WebKit issues a fresh pointermove
     // over the same marker. Replacing the content would reset scroll and tap state.
-    if (!fl.hidden && fl.dataset.date === date && fl.dataset.event === String(e)) return;
-    fl.dataset.date = date; fl.dataset.event = e;
+    const event = ev[e]?.index ?? -1;
+    if (!fl.hidden && fl.dataset.date === date && fl.dataset.event === String(event)) return;
+    fl.dataset.date = date; fl.dataset.event = event;
     const x = xOf(t), got = active.map(s => reading(s, t, date));
     guide.setAttribute('d', e >= 0 ? '' : `M${x} ${TOP}V${bot}`); mark(e);
     dots.forEach((c, k) => {
@@ -702,9 +838,16 @@ function chart(el, o) {
     });
     fl.innerHTML = (e >= 0 ? about(ev[e]) : `<time>${when(date)}</time>`) + got.map((g, k) => {
       const s = active[k], kind = g?.kind || 'missing';
-      const value = g ? (kind === 'estimate' ? '≈' : '') + compact(g.point.v, s) : '—';
+      // Show recorded amounts at source precision in a close view. A
+      // calculated estimate stays compact, even between very large counts.
+      const format = zoomed && kind !== 'estimate' ? full : compact;
+      const value = g ? (kind === 'estimate' && !s.prefix.startsWith('≈') ? '≈' : '') + format(g.point.v, s) : '—';
+      // Multiple events can have individual readings on one date.
+      // Do not sum or average them.
+      const also = !s.total && g?.point.d ? lines[s.i].filter(q => q !== g.point && q.d === g.point.d)
+        .map(q => `<span class="also">Also ${html(format(q.v, s))}</span>`).join('') : '';
       const stamp = kind === 'nearby' ? `<br>Nearest · <time datetime="${g.point.d}">${when(g.point.d)}</time>` : '';
-      return `<div class="v" data-series="${s.i}" data-reading="${kind}"><i class="k${s.i}"></i><div><span>${curly(s.label)}${stamp}</span><b>${html(value)}</b></div></div>`;
+      return `<div class="v" data-series="${s.i}" data-reading="${kind}"><i class="k${k}"></i><div><span>${curly(s.label)}${stamp}</span><b>${html(value)}</b>${also}</div></div>`;
     }).join('');
     $('time', fl).dateTime = date;
     fl.classList.remove('tap', 'un'); fl.hidden = false;
@@ -735,6 +878,7 @@ function chart(el, o) {
   }
   function hide() { act = main; fl.hidden = true; guide.setAttribute('d', ''); dots.forEach(c => c.style.display = 'none'); mark(-1); }
   function wire(svg) {
+    const popup = fl;
     // WebKit can follow a touch pointerdown with a click marked as mouse.
     // The original pointer determines whether the reader has seen the popup.
     let tapped = -1, touch = false, again = false, start = null, dragged = false;
@@ -796,9 +940,22 @@ function chart(el, o) {
         e.preventDefault(); hide(); e.stopPropagation();
       }
     };
+    // A pending pointer or key event on the retired SVG must not change
+    // the new view. The document handlers and resize observer belong to the chart.
+    return () => {
+      svg.onfocus = svg.onblur = svg.onclick = svg.onkeydown = null;
+      svg.onpointerdown = svg.onpointerup = svg.onpointermove = svg.onpointerleave = svg.onpointercancel = null;
+      popup.onmousedown = popup.onclick = null;
+    };
   }
   document.addEventListener('pointerdown', e => { if (!pw.contains(e.target)) hide(); });
-  draw(); document.fonts?.ready.then(draw);
+  draw();
+  document.fonts?.ready.then(() => {
+    // WebKit can keep a fallback face when the canvas font string
+    // hasn't changed since the last draw. Re-resolve it before measuring.
+    pen.font = '10px sans-serif';
+    draw();
+  });
   // Redrawing also changes height. Wait for the observer to finish before writing.
   let pending = 0;
   new ResizeObserver(() => {

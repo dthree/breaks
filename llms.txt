@@ -11,14 +11,14 @@
 
 ## Stories
 
-- [Cursor](https://breaks.dthree.me/cursor/): How did four friends from MIT build a coding startup that SpaceX valued at $60 billion?
+- [Cursor](https://breaks.dthree.me/cursor/): How did four MIT friends get millions of programmers to use their AI code editor and big companies to buy it?
 - [Designjoy](https://breaks.dthree.me/designjoy/): How did a one-person design studio pass $1 million in annual sales and become a model for other founders?
 - [Fluidstack](https://breaks.dthree.me/fluidstack/): How did Fluidstack go from renting out idle PCs to helping AI labs build and run billion-dollar data centers?
 - [General Intuition](https://breaks.dthree.me/general-intuition/): How did the founder of a video game recording app win backing for an AI lab at a reported $6.2 billion valuation?
 - [Humane](https://breaks.dthree.me/humane/): How did Humane raise $230 million in three rounds before its clip-on computer went on sale?
 - [Listen Labs](https://breaks.dthree.me/listen-labs/): How did Listen Labs turn an AI interviewer into a research service Salesforce bought for about $1.9 billion?
-- [Pieter Levels](https://breaks.dthree.me/pieter-levels/): How did a Dutch DJ become a model for starting a business without investors?
-- [PostHog](https://breaks.dthree.me/posthog/): How did PostHog turn a free click tracker into $100 million in annual recurring revenue?
+- [Pieter Levels](https://breaks.dthree.me/pieter-levels/): Why did other founders copy the way Pieter Levels built businesses without investors?
+- [PostHog](https://breaks.dthree.me/posthog/): How did a free click tracker grow into a toolkit with $100 million in annual recurring revenue?
 - [shadcn/ui](https://breaks.dthree.me/shadcn-ui/): How did one developer’s free design kit become a common way to share code for websites?
 - [Snaptic](https://breaks.dthree.me/snaptic/): How did an animator turn short cartoons into a game with nearly $430,000 in Kickstarter pledges?
 - [Substrate](https://breaks.dthree.me/substrate/): How did two brothers new to chipmaking build a prototype X-ray printer and raise over $100 million?

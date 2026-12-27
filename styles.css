@@ -251,6 +251,29 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .lg b{display:inline-block;color:var(--t1);font-weight:600}.lg>span>i{display:inline-block;width:12px;height:2px;border-radius:2px;vertical-align:middle;margin:-2px 8px 0 0}
 .lg>.src{position:absolute;right:0;top:0;line-height:20px;color:var(--t2)}
 .lg>span{min-width:0;overflow-wrap:anywhere}
+/* Keep the closed control short. The native menu and the legend name
+   each measure in full, including on a narrow phone. */
+.chart-tools,.range{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;grid-column:1/-1;width:100%;margin-bottom:4px}
+.measure,.range label{display:flex;align-items:center;gap:8px}
+.chart-tools [data-zoom]{min-height:34px;text-decoration:underline dotted var(--line2);text-underline-offset:4px}
+.chart-tools [data-zoom]:hover{color:var(--t1);text-decoration:underline}
+.range{gap:8px 12px}
+.range label{gap:5px}
+.range select{height:34px;border:1px solid var(--line2);border-radius:7px;padding:0 4px;background:var(--bg);color:var(--t1);cursor:pointer}
+@container owl (max-width:359px){.range{gap:4px}.range select{max-width:111px}.range label{gap:3px}}
+.measure .choice{position:relative;display:block;width:84px}
+/* WebKit can scroll to the width of a long menu item even when the
+   closed control is narrow. Constrain that control alone, keeping its
+   focus ring, the native menu and the full legend outside the clipping. */
+.measure select{display:block;width:100%;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;height:34px;appearance:none;border:1px solid var(--line2);border-radius:7px;background:var(--bg);cursor:pointer}
+.measure-count{position:absolute;inset:1px;display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:none;background:var(--bg);color:var(--t1);border-radius:6px}
+.measure-count:after{content:"";width:6px;height:6px;border:solid var(--t2);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.measure select:hover+.measure-count{background:var(--s1)}
+.lg>.chart-tools:not([hidden])~.src{min-height:34px}
+@container owl (min-width:352px) and (max-width:550px){
+ .chart-tools{padding-right:110px}
+ .lg>.chart-tools:not([hidden])~.src{position:absolute;right:0;top:0}
+}
 @container owl (max-width:550px){
  .lg{display:flex;flex-direction:column;align-items:flex-start;padding-right:0}
  .lg>.src{position:static;min-height:34px;padding:5px 0;margin:0}
@@ -280,6 +303,7 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .pw>.fl{width:min(310px,100%);min-width:0;overflow-wrap:anywhere;line-height:18px}
 .pw>.fl .v>div{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:start}
 .pw>.fl .v span{text-wrap:pretty}
+.pw>.fl .also{grid-column:2;text-align:right;color:var(--t2)}
 .pw>.fl .v b{min-width:4.4em;max-width:10em;text-align:right}
 .pw>.fl .kh{position:relative}
 .pw>.fl.tap .kh{padding-right:14px}
