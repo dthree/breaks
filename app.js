@@ -28,11 +28,19 @@ sc.addEventListener('scroll', fade, {passive: true}); addEventListener('resize',
 const store = {get: () => { try { return JSON.parse(sessionStorage.ua || '{}') || {}; } catch { return {}; } }, set: v => { try { sessionStorage.ua = JSON.stringify({...store.get(), ...v}); } catch {} }};
 const picked = () => boxes.filter(b => b.checked).map(b => b.value);
 const selectTags = tags => boxes.forEach(b => b.checked = tags.includes(b.value));
+const sortModes = {
+  recent: (a, b) => b.lastBreak.localeCompare(a.lastBreak),
+  first: (a, b) => (a.firstBreak || '9999').localeCompare(b.firstBreak || '9999'),
+  breaks: (a, b) => (b.counts?.[0] ?? -1) - (a.counts?.[0] ?? -1),
+  advantages: (a, b) => (b.counts?.[1] ?? -1) - (a.counts?.[1] ?? -1),
+  az: (a, b) => a.n.localeCompare(b.n)
+};
+const sortKey = key => Object.hasOwn(sortModes, key) ? key : '';
 const listURL = (tags, text, sort) => {
   const u = new URLSearchParams();
   if (tags.length) u.set('t', tags.join(','));
   if (text.trim()) u.set('q', text.trim());
-  if (sort === 'az') u.set('sort', sort);
+  if (sortKey(sort)) u.set('sort', sort);
   return u.size ? '/?' + u.toString().replaceAll('%2C', ',') : '/';
 };
 // Reconstruct a local URL from known fields only. Result links also carry
@@ -132,6 +140,9 @@ if (home) {
   deck.setAttribute('aria-live', 'polite');
   q.setAttribute('aria-controls', 'grid');
   for (const p of ix.pages) {
+    const dates = cards[p.s].dataset;
+    p.firstBreak = dates.firstBreak;
+    p.lastBreak = dates.lastBreak;
     p.name = fold(p.n);
     p.question = fold($('.cs', cards[p.s]).textContent);
     p.aliases = (p.aliases || []).map(fold);
@@ -171,7 +182,8 @@ if (home) {
       hits.push(p);
       c.setAttribute('href', '/' + p.s + url);
     }
-    hits.sort((a, b) => b.rank - a.rank || (sort.value === 'az' ? a.n.localeCompare(b.n) : a.i - b.i));
+    const order = sortModes[sort.value];
+    hits.sort((a, b) => b.rank - a.rank || order?.(a, b) || a.i - b.i);
     for (const p of hits) grid.append(cards[p.s]);
     boxes.forEach(b => { const n = hits.filter(p => p.t.includes(b.value)).length, l = b.closest('.t'); $('em', l).textContent = n; l.classList.toggle('off', !n && !b.checked); b.disabled = !n && !b.checked; });
     const w = words(t, term, hits.length), text = w.p ?? intro(t, hits);
@@ -192,7 +204,7 @@ if (home) {
     const u = new URLSearchParams(location.search);
     selectTags((u.get('t') || '').split(','));
     q.value = u.get('q') || '';
-    sort.value = u.get('sort') === 'az' ? 'az' : '';
+    sort.value = sortKey(u.get('sort'));
     render();
   };
   const update = replace => {
@@ -277,16 +289,30 @@ $$('.m').forEach(m => {
 const jump = (id, quick) => {
   const m = document.getElementById(id); if (!m?.classList.contains('m')) return;
   flip(m, true, true); address(id);
+  const heading = $('.mr', m);
+  if (heading?.matches('h3')) heading.tabIndex = -1;
+  heading?.focus({preventScroll: true});
   const r = m.getBoundingClientRect(), top = 68, over = r.bottom - innerHeight + 24;
   const by = r.top < top ? r.top - top : over > 0 ? Math.min(over, r.top - top) : 0;
   if (by) scrollBy({top: by, behavior: quick || calm() ? 'instant' : 'smooth'});
   m.classList.add('hit'); setTimeout(() => m.classList.remove('hit'), 1200);
 };
+// Reusing the current fragment skips hashchange. Restore the event's focus too.
+document.addEventListener('click', e => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest('a[href^="#"]:not([target]):not([download])');
+  if (!a || a.href !== location.href || !document.getElementById(a.hash.slice(1))?.matches('.m')) return;
+  e.preventDefault();
+  jump(a.hash.slice(1), true);
+});
 // The steps under the question: pointing at one lights up its break on the graph and in the timeline.
 $$('[data-step]').forEach(a => {
   const lit = on => { document.getElementById(a.dataset.step).classList.toggle('lit', on); dispatchEvent(new CustomEvent('step', {detail: on ? a.dataset.step : ''})); };
   a.onpointerenter = e => { if (e.pointerType === 'mouse') lit(true); }; a.onpointerleave = () => lit(false); a.onfocus = () => { if (a.matches(':focus-visible')) lit(true); }; a.onblur = () => lit(false);
-  a.onclick = e => { e.preventDefault(); lit(false); jump(a.dataset.step); if (!e.detail) $('button.mr', document.getElementById(a.dataset.step))?.focus({preventScroll: true}); };
+  a.onclick = e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); lit(false); jump(a.dataset.step);
+  };
 });
 // Only an explicit fragment should open partway through a story.
 function land() {
@@ -294,9 +320,11 @@ function land() {
   try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   const root = document.getElementById(id);
   if (!root) return;
-  const row = root.matches('.m');
-  if (row) jump(id, true);
-  else if (root.matches('#sources,#sources > li')) {
+  // Older event fragments live inside the current row. Use its canonical
+  // ID so collapsing and sharing work just as on a current link.
+  const row = root.dataset.eventAlias === id ? root.closest('li.m') : root;
+  if (row?.matches('.m')) return jump(row.id, true);
+  if (root.closest('#sources')) {
     $('#sources').hidden = false;
     $('.allsrc').setAttribute('aria-expanded', 'true');
   } else if (root.matches('.hs')) {
@@ -308,12 +336,10 @@ function land() {
       p.textContent = caption;
       root.append(p);
     }
-  } else if (!root.matches('#q,#opening,#evidence,#review,#outcome')) return;
-  if (!row) {
-    root.scrollIntoView({block: 'start', behavior: 'instant'});
-    const gap = root.getBoundingClientRect().top - top_.getBoundingClientRect().bottom;
-    if (gap < 12) scrollBy(0, gap - 12);
-  }
+  } else if (!root.matches('#q,#opening,#outcome')) return;
+  root.scrollIntoView({block: 'start', behavior: 'instant'});
+  const gap = root.getBoundingClientRect().top - top_.getBoundingClientRect().bottom;
+  if (gap < 12) scrollBy(0, gap - 12);
 }
 /* ---------- tooltips ---------- */
 // One tooltip for the whole site. An element gets it from data-tip (plain text) or a .tip property (markup).
@@ -365,39 +391,14 @@ function chart(el, o) {
     const mode = measure(s);
     return {...s, i, mode, prefix: s.prefix || (mode === 'rank' ? '#' : ''), suffix: s.suffix || ''};
   });
-  const sets = new Map();
-  for (const s of series) {
+  // The first authored measure leads the chart. Other units remain in the dated data table.
+  const comparable = s => {
     const period = s.label.toLowerCase().match(/\b(daily|monthly|weekly|annual|annualized|yearly|book value|valuation|recurring|total sales)\b/)?.[0];
-    const key = JSON.stringify([s.unit || s.label, s.prefix, s.suffix, s.mode, period]);
-    if (!sets.has(key)) sets.set(key, []);
-    sets.get(key).push(s);
-  }
-  const groups = [...sets.values()];
-  // The short control chooses a measure. The legend always carries the
-  // full authored label, including coverage dates and qualifications.
-  function groupName(group) {
-    const s = group[0], text = s.label;
-    if (group.length > 1) {
-      if (s.unit === 'stars' && group.some(r => /github/i.test(r.label))) return 'GitHub stars';
-      if (group.every(r => /monthly revenue/i.test(r.label))) return 'Monthly revenue';
-      if (group.every(r => /pledge/i.test(r.label))) return 'Kickstarter pledges';
-      if (group.every(r => /followers|subscribers/i.test(r.label))) return 'Followers and subscribers';
-    }
-    const short = text.match(/^(.*?)(?: through | by launch| \(|, | since )/i)?.[1] || text;
-    if (/^followers on X$/i.test(short)) return 'X followers';
-    if (/^X post|post on X/i.test(text)) return 'X post views';
-    if (s.unit === 'share of teams') return 'Share of teams';
-    if (s.unit === 'share of requests') return 'Request share';
-    if (/^GitHub accounts filing/i.test(text)) return 'GitHub first reports';
-    return short;
-  }
-  const options = groups.map(groupName);
-  const ids = group => JSON.stringify(group.map(s => s.i));
-  let active = groups[0];
-  const picker = groups.length === 1 ? '' : `<div class="series-picker" role="group" aria-label="Chart measure">${groups.map((group, i) => {
-    const name = options.filter(n => n === options[i]).length > 1 ? group[0].label : options[i];
-    return `<button type="button" class="series-choice" aria-pressed="${i === 0}" aria-controls="series-plot" data-series="${ids(group)}">${curly(name)}</button>`;
-  }).join('')}</div>`;
+    return JSON.stringify([s.unit || s.label, s.prefix, s.suffix, s.mode, period]);
+  };
+  const key = comparable(series[0]);
+  const active = series.filter(s => comparable(s) === key);
+  el.dataset.activeSeries = JSON.stringify(active.map(s => s.i));
   const range = s => {
     if (s.unit === 'popularity') return '';
     const values = s.points.filter(p => !s.total || p.add != null).map(p => p.v);
@@ -424,22 +425,14 @@ function chart(el, o) {
     const amount = !s.total ? full(p.v, s) : p.add == null ? 'Undisclosed' : full(p.add, s) + (p.v === p.add ? '' : `, ${full(p.v, s)} in all`);
     return `<tr><td><time datetime="${p.d}">${when(p.d)}</time></td><td>${curly(s.label)}</td><td>${html(amount)}</td><td><a href="${html(p.u)}" target="_blank" rel="noopener">${curly(p.t)}</a></td></tr>`;
   })).join('');
-  el.innerHTML = `${picker}<div class="lg"><button type="button" class="src" aria-expanded="false" aria-controls="chart-data">Data and sources</button></div><div class="pw" id="series-plot"></div><div class="ntw" id="chart-data" role="region" aria-label="Chart data and sources" tabindex="0" hidden><p class="nn">${help}</p>${notes}<table class="nt"><thead><tr><th>Date</th><th>Measure</th><th>Value</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  const pw = $('.pw', el), tg = $('.src', el), tb = $('.ntw', el), choices = $$('.series-choice', el);
+  el.innerHTML = `<div class="lg"><button type="button" class="src" aria-expanded="false" aria-controls="chart-data">Data and sources</button></div><div class="pw" id="series-plot"></div><div class="ntw" id="chart-data" role="region" aria-label="Chart data and sources" tabindex="0" hidden><p class="nn">${help}</p>${notes}<table class="nt"><thead><tr><th>Date</th><th>Measure</th><th>Value</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const pw = $('.pw', el), tg = $('.src', el), tb = $('.ntw', el);
   tg.onclick = e => {
     e.stopPropagation(); // The site also delegates source disclosures.
     tb.hidden = !tb.hidden;
     tg.setAttribute('aria-expanded', !tb.hidden);
   };
-  function select(i) {
-    active = groups[i];
-    el.dataset.activeSeries = ids(active);
-    choices.forEach((b, j) => b.setAttribute('aria-pressed', i === j));
-    $$('.lg > span', el).forEach(n => n.remove());
-    tg.insertAdjacentHTML('beforebegin', active.map(s => `<span data-series="${s.i}" data-mode="${s.mode}"><i class="k${s.i}"></i>${curly(s.label)} <b>${html(range(s))}</b></span>`).join(''));
-    draw();
-  }
-  choices.forEach((button, i) => button.onclick = () => { if (groups[i] !== active) select(i); });
+  tg.insertAdjacentHTML('beforebegin', active.map(s => `<span data-series="${s.i}" data-mode="${s.mode}"><i class="k${s.i}"></i>${curly(s.label)} <b>${html(range(s))}</b></span>`).join(''));
   // From the top down: the break names, the icons, then the lines. Each has its own row, so nothing can sit on top of a name.
   let NAMES = 0, ICONS, STEM, TOP;
   let act = main, xs = [], pos = [], names = [], W = 0, lines = [], readings = [], dots = [], guide, fl, xOf, yOf, tOf, cut, t0, t1, bot;
@@ -766,14 +759,13 @@ function chart(el, o) {
         const id = ev[act].id;
         hide();
         jump(id);
-        $('button.mr', document.getElementById(id))?.focus({preventScroll: true});
       } else if (e.key === 'Escape' && !fl.hidden) {
         e.preventDefault(); hide(); e.stopPropagation();
       }
     };
   }
   document.addEventListener('pointerdown', e => { if (!pw.contains(e.target)) hide(); });
-  select(0); document.fonts?.ready.then(draw);
+  draw(); document.fonts?.ready.then(draw);
   // Redrawing also changes height. Wait for the observer to finish before writing.
   let pending = 0;
   new ResizeObserver(() => {
@@ -790,8 +782,8 @@ addEventListener('pointerdown', () => document.documentElement.classList.remove(
 
 addEventListener('hashchange', land);
 if (location.hash && !home) {
-  const entry = location.href;
   land();
+  const entry = location.href;
   // WebKit may scroll to the native fragment *after* load. Let the chart,
   // type and gallery settle before positioning the linked section again.
   addEventListener('pageshow', () => setTimeout(() => {

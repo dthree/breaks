@@ -134,10 +134,10 @@ h1{font-size:22px;line-height:28px;font-weight:650;letter-spacing:-.015em;text-w
 .evidence-table :last-child:is(td,th){padding-right:0}
 .evidence-links{display:flex;flex-wrap:wrap;gap:6px 18px;line-height:22px;font-size:14px}
 :is(.event-link,.evidence-links a,.compare a,.site-links a,.is-info .main a,.byline a,.review a):is(:hover,:focus-visible){text-decoration-color:currentColor}
-.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.links{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:12px}
 .links:empty,.hr:not(:has(.hs)){display:none}
-.links a{min-height:32px;padding:4px 11px;display:flex;align-items:center;border:1px solid var(--line2);border-radius:8px;font-size:13.5px;font-weight:500}
-.links a:hover{background:var(--s1)}
+.links a{display:flex;align-items:center;min-height:28px;font-size:14px;color:var(--t2);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:4px}
+.links a:hover,.links a:focus-visible{color:var(--t1);text-decoration-color:currentColor}
 /* Media keeps its original aspect ratio inside the viewer. */
 .mb{display:block;position:relative;width:100%}
 .hero .fr{aspect-ratio:16/9;border-radius:10px}.hero .fr,.fig .mb,.th .fr{box-shadow:0 0 0 1px var(--line)}
@@ -151,18 +151,7 @@ h1{font-size:22px;line-height:28px;font-weight:650;letter-spacing:-.015em;text-w
 .th [aria-pressed=true] .fr{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--t2)}
 @media (min-width:900px){
  .hr{margin-top:50px}
- /* Line up the table with the gallery. Keep the finding, record and limit together. */
- .head:has(.evidence-table){grid-template-rows:repeat(5,auto) repeat(3,min-content) 1fr}
- .head:has(.evidence-table) .hl{display:contents}
- .head:has(.evidence-table) .hl>*{grid-column:1;min-width:0;overflow-wrap:anywhere}
- .head:has(.evidence-table) .hr{grid-area:1/2/6/3}
- .head:has(.evidence-table) .event-link{justify-self:start}
- .head:has(.evidence-table) .evidence{grid-area:6/1/10/3;max-width:none;display:grid;grid-template-columns:subgrid;grid-template-rows:subgrid;align-self:stretch;align-items:start}
- .head:has(.evidence-table) .links{grid-area:9/1}
- .evidence-table{grid-column:2;grid-row:1/5;margin-top:0}
- .evidence-table thead th{padding-top:2px}
 }
-
 @media (max-width:899px){
  .head{grid-template-columns:minmax(0,1fr);gap:20px}
  .sub{max-width:var(--tx)}
@@ -174,7 +163,7 @@ h3{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 .owl{margin-top:var(--lg);container:owl/inline-size}
 .owl>h2{margin-bottom:var(--md)}
 /* Event first, then the concrete consequence. One link for each stop. */
-.steps{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0;padding:0}
+.steps{list-style:none;display:grid;grid-auto-columns:minmax(0,1fr);gap:24px;margin:0;padding:0}
 .steps li{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;position:relative}
 .steps a{
  --inset:14px;position:relative;display:flex;flex-direction:column;min-width:0;padding:var(--inset);overflow-wrap:anywhere;
@@ -185,27 +174,21 @@ h3{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 .steps .ic{position:absolute;top:calc(var(--inset) + 2px);left:var(--inset);stroke:var(--brk2)}
 .steps b{font-size:15px;line-height:20px;font-weight:650;text-wrap:pretty;margin-top:6px}
 .steps .consequence{color:var(--t2);font-size:14px;line-height:20px;margin-top:5px;text-wrap:pretty}
-@media (forced-colors:active){.steps a{border:1px solid LinkText}}
-@container owl (width >= 568px){
- .steps{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
- .steps li:only-child{grid-column:1/-1}
+/* Center each arrow in the gap. Switch the whole sequence together so it never wraps mid-story. */
+.steps li:not(:last-child)::after{
+ content:"";position:absolute;pointer-events:none;width:16px;height:14px;margin:auto;
+ inset:var(--arrow-gap,100% 0 -24px);transform:rotate(var(--turn,90deg));background:var(--t2);
+ clip-path:polygon(0 44%,80% 44%,53% 12%,61% 4%,100% 50%,61% 96%,53% 88%,80% 56%,0 56%)
 }
-@container owl (568px <= width < 728px){
- .steps li:last-child:nth-child(odd){grid-column:1/-1}
+@media (forced-colors:active){
+ .steps a{border:1px solid LinkText}
+ .steps li:not(:last-child)::after{forced-color-adjust:none;background:CanvasText}
 }
-@container owl (width >= 728px){
- .steps:has(li:nth-child(3)):not(:has(li:nth-child(4))),.steps:has(li:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-@container owl (728px <= width < 900px){
- .steps:has(li:nth-child(5):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
- .steps:has(li:nth-child(5):last-child) li{grid-column:span 2}
- .steps:has(li:nth-child(5):last-child) li:nth-last-child(-n+2){grid-column:span 3}
-}
-@container owl (width >= 900px){
- .steps:has(li:nth-child(4)):not(:has(li:nth-child(6))){grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr)}
- .steps:has(li:nth-child(5)) a{--inset:12px}
-}
-.steps+.chart,.steps+.tm,.nob+.chart{margin-top:var(--lg)}
+@container owl (min-width:500px){.steps:not(:has(>li:nth-child(3))){grid-auto-flow:column;--arrow-gap:0 -24px 0 100%;--turn:0deg}}
+@container owl (min-width:600px){.steps:not(:has(>li:nth-child(4))){grid-auto-flow:column;--arrow-gap:0 -24px 0 100%;--turn:0deg}}
+@container owl (min-width:840px){.steps:not(:has(>li:nth-child(5))){grid-auto-flow:column;--arrow-gap:0 -24px 0 100%;--turn:0deg}}
+@container owl (min-width:940px){.steps:not(:has(>li:nth-child(6))){grid-auto-flow:column;--arrow-gap:0 -24px 0 100%;--turn:0deg}}
+.chart+.steps,.steps+.tm,.nob+.tm{margin-top:var(--lg)}
 .m.lit>h3>.mr{background:var(--s1)}.m.gold.lit{box-shadow:inset 0 0 0 1px var(--brk)}
 /* The rows reach past the column by their own padding, so the icons sit on the same left edge as the question, the graph and the intro. */
 .tm{list-style:none;margin:var(--md) calc(-1*var(--pad)) 0;padding:0}.m{position:relative;scroll-margin-top:68px;border-radius:12px;overflow-anchor:none}
@@ -250,21 +233,11 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 }
 
 /* One compatible group of measures at a time. */
-.series-picker{display:flex;align-items:stretch;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.series-choice{max-width:100%;overflow-wrap:anywhere;min-height:32px;line-height:18px;padding:5px 10px;border-radius:7px;border:1px solid var(--line2);font-size:13.5px;font-weight:500;color:var(--t2)}
-.series-choice:hover{background:var(--s1);color:var(--t1)}
-.series-choice[aria-pressed=true]{border-color:var(--t1);background:var(--t1);color:var(--bg);font-weight:600}
-@media (forced-colors:active){.series-choice[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-4px}}
-
 .lg{display:flex;flex-wrap:wrap;gap:0 24px;min-height:20px;font-size:13px;line-height:20px;color:var(--t2);margin-bottom:8px;position:relative;padding-right:124px}
 .lg b{display:inline-block;color:var(--t1);font-weight:600}.lg>span>i{display:inline-block;width:12px;height:2px;border-radius:2px;vertical-align:middle;margin:-2px 8px 0 0}
 .lg>.src{position:absolute;right:0;top:0;line-height:20px;color:var(--t2)}
 .lg>span{min-width:0;overflow-wrap:anywhere}
 @container owl (max-width:550px){
- .series-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
- .series-choice{min-height:38px;font-size:14px;padding-inline:8px;text-align:center;text-wrap:balance}
- .series-choice:last-child:nth-child(odd){grid-column:1/-1}
-
  .lg{display:flex;flex-direction:column;align-items:flex-start;padding-right:0}
  .lg>.src{position:static;min-height:34px;padding:5px 0;margin:0}
 }
@@ -314,7 +287,7 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .outcome,.compare,.review{max-width:var(--tx);margin:var(--lg) 0 0 var(--x);overflow-wrap:anywhere}
 .owl :is(.outcome,.compare,.review) :is(h2,h3){font-size:17px;line-height:24px;font-weight:640;letter-spacing:-.01em}
 :is(.outcome,.compare,.review) :is(h2,h3,p)+p,.compare h2+ul{margin-top:8px}
-.compare,.review{margin-top:24px}
+.compare,.review{margin:16px 0 0}.als .evidence{margin:12px 0 0}.byline{margin-top:12px}
 .compare li+li{margin-top:16px}
 .compare li>a{display:inline-block;font-weight:600}
 .compare li>p{margin-top:4px}
@@ -394,7 +367,7 @@ body.filtering .side{
  .what{margin-top:10px}
  .proof,.limit{font-size:15px;line-height:22px}
  .evidence-table :is(th,td){padding-inline-end:10px}
- .links{gap:7px}.links a{min-height:38px;padding:4px 11px;font-size:14px}
+ .links a{min-height:34px}
  .th{display:flex;overflow-x:auto;gap:9px;margin:6px -4px -6px;padding:6px 4px;scroll-padding-inline:4px;scrollbar-width:none}
  .th button{width:clamp(72px,22vw,92px);flex:none}
  .ca,.steps .consequence{font-size:15px;line-height:21px}
