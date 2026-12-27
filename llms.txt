@@ -12,17 +12,17 @@
 ## Stories
 
 - [Cursor](https://breaks.dthree.me/cursor/): How did Cursor win millions of programmers and get big companies to buy its AI code editor?
-- [Designjoy](https://breaks.dthree.me/designjoy/): How did one designer sell over $1 million of work in a year while promising unlimited requests?
+- [Designjoy](https://breaks.dthree.me/designjoy/): How did one designer take unlimited requests and top $1 million in reported annual sales?
 - [Fluidstack](https://breaks.dthree.me/fluidstack/): How did Fluidstack go from renting out idle PCs to helping build and run billion-dollar AI data centers?
 - [General Intuition](https://breaks.dthree.me/general-intuition/): How did a free video game recorder lead to an AI lab valued at a reported $6.2 billion?
 - [Humane](https://breaks.dthree.me/humane/): How did Humane raise $230 million in three rounds before anyone could order its clip-on computer?
 - [Listen Labs](https://breaks.dthree.me/listen-labs/): How did an AI interviewer become a business Salesforce bought for about $1.9 billion?
-- [Pieter Levels](https://breaks.dthree.me/pieter-levels/): How did a Dutch programmer working from Thailand become a role model for solo founders?
+- [Pieter Levels](https://breaks.dthree.me/pieter-levels/): How did Pieter Levels become a role model for solo founders?
 - [PostHog](https://breaks.dthree.me/posthog/): How did PostHog go from a free click tracker to $100 million in annual recurring revenue?
 - [shadcn/ui](https://breaks.dthree.me/shadcn-ui/): How did hundreds of sites end up sharing code through one developer’s design kit?
 - [Snaptic](https://breaks.dthree.me/snaptic/): How did an animator get nearly $430,000 in Kickstarter pledges for a video game?
 - [Substrate](https://breaks.dthree.me/substrate/): How did two brothers who’d never made chips raise over $100 million to make them in America?
 - [Thinking Machines Lab](https://breaks.dthree.me/thinking-machines/): How did a new AI lab raise $2 billion before announcing its first product?
 - [Tibo](https://breaks.dthree.me/tibo/): How did Tibo go from building internal tools to leading ChatGPT?
-- [TypeSafe AI](https://breaks.dthree.me/typesafe-jev/): Why did OpenAI build a rival to an AI that couldn’t write a sentence?
+- [TypeSafe AI](https://breaks.dthree.me/typesafe-jev/): How did TypeSafe get more requests than OpenAI on Vercel’s AI Gateway?
 - [Wordle](https://breaks.dthree.me/wordle/): How did Wordle go from a game for two to millions guessing the same word every day?
