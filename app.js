@@ -319,15 +319,40 @@ document.addEventListener('click', e => {
   e.preventDefault();
   jump(a.hash.slice(1), true);
 });
-// The steps under the question: pointing at one lights up its break on the graph and in the timeline.
-$$('[data-step]').forEach(a => {
-  const lit = on => { document.getElementById(a.dataset.step).classList.toggle('lit', on); dispatchEvent(new CustomEvent('step', {detail: on ? a.dataset.step : ''})); };
-  a.onpointerenter = e => { if (e.pointerType === 'mouse') lit(true); }; a.onpointerleave = () => lit(false); a.onfocus = () => { if (a.matches(':focus-visible')) lit(true); }; a.onblur = () => lit(false);
-  a.onclick = e => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault(); lit(false); jump(a.dataset.step);
+// A comparison points to the same event in the timeline and chart.
+const overview = $('.steps');
+if (overview) {
+  const light = id => {
+    $('.m.lit')?.classList.remove('lit');
+    if (id) document.getElementById(id).classList.add('lit');
+    dispatchEvent(new CustomEvent('step', {detail: id}));
   };
-});
+  const focused = () => $('a:focus-visible', overview);
+  let mouseX, mouseY;
+  $$('[data-step]', overview).forEach(a => {
+    // Scrolling a focused link into view can slide a different link under
+    // a stationary pointer. Only a real mouse move should take priority.
+    a.onpointerenter = e => { if (e.pointerType === 'mouse' && !focused()) light(a.dataset.step); };
+    a.onpointermove = e => {
+      if (e.pointerType !== 'mouse' || e.clientX === mouseX && e.clientY === mouseY) return;
+      mouseX = e.clientX; mouseY = e.clientY;
+      if ($('.m.lit')?.id !== a.dataset.step) light(a.dataset.step);
+    };
+    a.onpointerleave = () => light(focused()?.dataset.step || '');
+    a.onfocus = () => { if (a.matches(':focus-visible')) light(a.dataset.step); };
+    a.onblur = () => light('');
+    a.onclick = e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault(); light(''); jump(a.dataset.step);
+    };
+  });
+  // Hiding a hovered link does not reliably fire pointerleave in WebKit.
+  new ResizeObserver(() => {
+    const active = overview.offsetWidth && (focused() ||
+      matchMedia('(hover:hover)').matches && $('a:hover', overview));
+    if (active || $('.m.lit')) light(active ? active.dataset.step : '');
+  }).observe(overview);
+}
 // Only an explicit fragment should open partway through a story.
 function land() {
   let id;
@@ -743,9 +768,13 @@ function chart(el, o) {
     const svg = $('.plot', pw);
     unwire = wire(svg);
     if (focus) svg.focus({preventScroll: true});
+    // The replacement SVG starts with no marks, even under a steady pointer.
+    const active = $('.m.lit');
+    if (active && overview?.offsetWidth) markStep(active.id);
   }
   const mark = i => $$('[data-e]', pw).forEach(n => n.classList.toggle('on', +n.dataset.e === ev[i]?.index));
-  addEventListener('step', x => mark(ev.findIndex(e => e.id === x.detail)));
+  const markStep = id => mark(ev.findIndex(e => e.id === id));
+  addEventListener('step', x => markStep(x.detail));
 
   // The first day of a month is an axis position, not an event date.
   // For sparse series, keep the marker on the observation and name its date.

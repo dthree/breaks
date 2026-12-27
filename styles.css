@@ -162,50 +162,51 @@ h1{font-size:22px;line-height:28px;font-weight:650;letter-spacing:-.015em;text-w
 h3{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 .owl{margin-top:var(--lg);container:owl/inline-size}
 .owl>h2{margin-bottom:var(--md)}
-/* Event first, then the concrete consequence. One link for each stop. */
-.steps{list-style:none;display:grid;grid-auto-columns:minmax(0,1fr);gap:24px;margin:0;padding:0}
+/* One comparison row, or none. The timeline always follows. */
+.steps{list-style:none;display:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:24px;margin:0;padding:0}
+.steps:has(>li:only-child){max-width:360px}
 .steps li{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;position:relative}
 .steps a{
- --inset:14px;position:relative;display:flex;flex-direction:column;min-width:0;padding:var(--inset);overflow-wrap:anywhere;
+ --inset:10px;position:relative;display:flex;flex-direction:column;min-width:0;padding:var(--inset);overflow-wrap:anywhere;
  border-radius:10px;background:color-mix(in oklab,var(--s1) 65%,var(--bg));box-shadow:inset 0 0 0 1px var(--line)
 }
 .steps a:is(:hover,:focus-visible){background:color-mix(in oklab,var(--brk) 9%,var(--bg));box-shadow:inset 0 0 0 1px var(--brk)}
 .steps .step-number{font-size:13px;line-height:18px;font-weight:650;color:var(--brk2);padding-left:20px}
 .steps .ic{position:absolute;top:calc(var(--inset) + 2px);left:var(--inset);stroke:var(--brk2)}
-.steps b{font-size:15px;line-height:20px;font-weight:650;text-wrap:pretty;margin-top:6px}
-.steps .consequence{color:var(--t2);font-size:14px;line-height:20px;margin-top:5px;text-wrap:pretty}
+.steps b{font-size:15px;line-height:20px;font-weight:650;text-wrap:pretty;margin-top:3px}
+.steps .step-label{margin-bottom:2px}
+.steps .step-tag{padding:1px 6px}
 /* Each tag belongs to one moment. Only the whole card is interactive. */
-.step-tags{display:block;min-width:0;padding-top:11px;font-size:13px;line-height:18px}
+.step-tags{display:block;min-width:0;padding-top:6px;font-size:13px;line-height:18px}
 .step-label{display:block;color:var(--t2);font-weight:550;margin-bottom:4px}
 .step-list{display:flex;flex-wrap:wrap;gap:4px}
 .step-tag{max-width:100%;padding:2px 7px;border-radius:5px;background:var(--s2);font-weight:500;text-wrap:pretty}
 .step-tags[data-role=gained] .step-tag{background:color-mix(in oklab,var(--brk) 15%,var(--bg))}
 .step-tags[data-unknown] .step-tag{padding:0;background:none;font-weight:400}
 @supports(grid-template-rows:subgrid){
- /* Line up adjacent labels. A missing consequence takes no space on its own. */
- .steps li,.steps a{grid-row:span 5;grid-template-rows:subgrid;row-gap:0}
+ /* Compare like with like even when adjacent titles or tags wrap. */
+ .steps li,.steps a{grid-row:span 4;grid-template-rows:subgrid;row-gap:0}
  .steps a{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
- .steps [data-role=how]{grid-row:4}
- .steps [data-role=gained]{grid-row:5}
 }
+.steps .step-tags{display:grid;grid-template-columns:45px minmax(0,1fr);gap:5px;align-items:baseline}
 /* Center each arrow in the gap. Switch the whole sequence together so it never wraps mid-story. */
 .steps li:not(:last-child)::after{
  content:"";position:absolute;pointer-events:none;width:16px;height:14px;margin:auto;
- inset:var(--arrow-gap,100% 0 -24px);transform:rotate(var(--turn,90deg));background:var(--t2);
+ inset:0 -24px 0 100%;background:var(--t2);
  clip-path:polygon(0 44%,80% 44%,53% 12%,61% 4%,100% 50%,61% 96%,53% 88%,80% 56%,0 56%)
 }
 @media (forced-colors:active){
  .steps a{border:1px solid LinkText}
  .steps li:not(:last-child)::after{forced-color-adjust:none;background:CanvasText}
 }
-@container owl (min-width:500px){.steps:not(:has(>li:nth-child(3))){grid-auto-flow:column;--arrow-gap:0 -24px 0 100%;--turn:0deg}}
-@container owl (min-width:600px){.steps:not(:has(>li:nth-child(4))){grid-auto-flow:column;--arrow-gap:0 -24px 0 100%;--turn:0deg}}
-@container owl (min-width:840px){.steps:not(:has(>li:nth-child(5))){grid-auto-flow:column;--arrow-gap:0 -24px 0 100%;--turn:0deg}}
-@container owl (min-width:940px){.steps:not(:has(>li:nth-child(6))){grid-auto-flow:column;--arrow-gap:0 -24px 0 100%;--turn:0deg}}
-.chart+.steps,.steps+.tm,.nob+.tm{margin-top:var(--lg)}
+@container owl (min-width:500px){.steps:not(:has(>li:nth-child(3))){display:grid}}
+@container owl (min-width:760px){.steps:not(:has(>li:nth-child(4))){display:grid}}
+@container owl (min-width:1000px){.steps:not(:has(>li:nth-child(5))){display:grid}}
+/* Only visible sections contribute space before the timeline. */
+.owl>.chart,.steps{margin-bottom:var(--lg)}
 .m.lit>h3>.mr{background:var(--s1)}.m.gold.lit{box-shadow:inset 0 0 0 1px var(--brk)}
 /* The rows reach past the column by their own padding, so the icons sit on the same left edge as the question, the graph and the intro. */
-.tm{list-style:none;margin:var(--md) calc(-1*var(--pad)) 0;padding:0}.m{position:relative;scroll-margin-top:68px;border-radius:12px;overflow-anchor:none}
+.tm{list-style:none;margin:0 calc(-1*var(--pad));padding:0}.m{position:relative;scroll-margin-top:68px;border-radius:12px;overflow-anchor:none}
 .owl{--pad:16px;--cols:22px 64px 98px minmax(0,1fr);--x:220px}
 .mr{display:grid;grid-template-columns:var(--cols);gap:0 12px;align-items:start;width:100%;padding:9px var(--pad);border-radius:12px;font-size:14px;line-height:22px}
 .mr time{grid-column:2;color:var(--t2);white-space:nowrap}.tk{grid-column:3;display:block;height:21px}.tk em{display:block;margin-top:5px;color:var(--brk2);font-style:normal;font-size:13px;line-height:17px;font-weight:620}.mr b{grid-column:4;font-weight:550;text-wrap:pretty}
@@ -219,7 +220,7 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .nb2{display:inline-block;padding:0 8px;border-radius:6px;background:var(--brk);color:var(--brki);font-style:normal;font-size:12.5px;line-height:21px;font-weight:650;white-space:nowrap}.nb2.qt{background:var(--s2);color:var(--t2);font-weight:600}button.mr:hover .nb2.qt{background:var(--line2)}
 .ar{display:inline-block;vertical-align:-2px;margin-left:6px;color:var(--t3);transition:transform .14s}button.mr:hover .ar{color:var(--t1)}[aria-expanded=true] .ar{transform:rotate(180deg)}
 .my{padding:0 var(--pad) 20px calc(var(--pad) + var(--x))}.in{padding-left:var(--x)}.als{margin-top:var(--md);padding-left:var(--x)}
-.bt{font-size:15.5px;line-height:24px}.bt p+p,.bt .sp+p{margin-top:var(--sm)}.nob{margin-top:var(--lg)}.nob+.tm{margin-top:var(--md)}
+.bt{font-size:15.5px;line-height:24px}.bt p+p,.bt .sp+p{margin-top:var(--sm)}.nob+.tm{margin-top:var(--md)}
 /* Pictures in an opened moment go under the paragraph they belong to. Several share a row, all one height, and wrap when there's no room. */
 .md{display:flex;flex-wrap:wrap;gap:var(--md) 12px;margin-top:var(--md);max-width:var(--tx)}.md+p{margin-top:var(--md)}.md .fig{flex:var(--r) 1 0;min-width:clamp(84px,90px*var(--r),200px);max-width:min(320px,220px*var(--r))}
 .md .fig:only-child{max-width:max(200px,min(320px,220px*var(--r)))}.md .mb{width:min(100%,320px,220px*var(--r))}.gold .md:has(.fig:nth-child(3)){clear:right;margin-top:2px;padding-top:14px}.md .wo{display:none}
@@ -332,7 +333,7 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 /* text */
 :is(.tm,.nob,.what,.evidence,.outcome,.review) p a{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in oklab,var(--link) 45%,transparent)}:is(.tm,.nob,.what,.evidence,.outcome,.review) p a:hover{text-decoration-color:currentColor}
 .src{font-size:13px;color:var(--t3);margin-left:4px;text-decoration:underline dotted;text-underline-offset:4px;text-decoration-thickness:1px;text-decoration-color:var(--box);white-space:nowrap}.nb{white-space:nowrap}.src:hover,.src[aria-expanded=true]{color:var(--t1)}.src[aria-expanded=true]{text-decoration-style:solid}
-.sp{margin:10px 0 14px;padding-left:14px;border-left:2px solid var(--line2);font-size:14px;line-height:21px}.sp li+li{margin-top:10px}.sp a{display:block;font-weight:500;color:var(--t1);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--line2);text-underline-offset:3px;overflow-wrap:anywhere}.sp a:hover{text-decoration-color:currentColor}.sp span{color:var(--t2)}
+.sp{margin:10px 0 14px;padding-left:14px;border-left:2px solid var(--line2);font-size:14px;line-height:21px}.sp li+li{margin-top:10px}.sp a{display:block;font-weight:500;color:var(--t1);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--line2);text-underline-offset:3px;overflow-wrap:anywhere}.sp a:hover{text-decoration-color:currentColor}.sp span{color:var(--t2);overflow-wrap:anywhere}
 .sp.all{padding:0;border:0;margin:12px 0 0}
 .fig .mb{border-radius:10px;overflow:hidden}.fig img{width:100%;height:auto}.fig figcaption{margin-top:7px;font-size:13px;line-height:18px;color:var(--t2);text-wrap:pretty}
 
@@ -424,9 +425,8 @@ body.filtering .side{
  .links a{min-height:34px}
  .th{display:flex;overflow-x:auto;gap:9px;margin:6px -4px -6px;padding:6px 4px;scroll-padding-inline:4px;scrollbar-width:none}
  .th button{width:clamp(72px,22vw,92px);flex:none}
- .ca,.steps .consequence{font-size:15px;line-height:21px}
+ .ca{font-size:15px;line-height:21px}
  .steps b{font-size:16px;line-height:21px}
- .steps a{--inset:13px}
  .step-tags{font-size:14px;line-height:19px}
  .nt td,.nt th{padding-inline-end:10px}
  .outcome,.compare,.review{margin-left:0}
