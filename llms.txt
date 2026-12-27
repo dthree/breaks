@@ -23,6 +23,6 @@
 - [Snaptic](https://breaks.dthree.me/snaptic/): How did an animator get nearly $430,000 in Kickstarter pledges for a video game?
 - [Substrate](https://breaks.dthree.me/substrate/): How did two brothers who’d never made chips raise over $100 million to make them in America?
 - [Thinking Machines Lab](https://breaks.dthree.me/thinking-machines/): How did a new AI lab raise $2 billion before announcing its first product?
-- [Tibo](https://breaks.dthree.me/tibo/): How did Tibo’s team turn a tool for programmers into the new ChatGPT desktop app?
+- [Tibo](https://breaks.dthree.me/tibo/): How did Tibo go from building internal tools to leading ChatGPT?
 - [TypeSafe AI](https://breaks.dthree.me/typesafe-jev/): Why did OpenAI build a rival to an AI that couldn’t write a sentence?
 - [Wordle](https://breaks.dthree.me/wordle/): How did Wordle go from a game for two to millions guessing the same word every day?

@@ -209,6 +209,10 @@ h3{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 .owl{--pad:16px;--cols:22px 64px 98px minmax(0,1fr);--x:220px}
 .mr{display:grid;grid-template-columns:var(--cols);gap:0 12px;align-items:start;width:100%;padding:9px var(--pad);border-radius:12px;font-size:14px;line-height:22px}
 .mr time{grid-column:2;color:var(--t2);white-space:nowrap}.tk{grid-column:3;display:block;height:21px}.tk em{display:block;margin-top:5px;color:var(--brk2);font-style:normal;font-size:13px;line-height:17px;font-weight:620}.mr b{grid-column:4;font-weight:550;text-wrap:pretty}
+/* Keep each label with its tags below the title, including on direct arrival. */
+.turn-tags{grid-column:4;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px 20px;min-width:0;padding:7px 0 4px;overflow-wrap:anywhere}
+.turn-tags .step-tags{padding-top:0}
+.gold .step-tags[data-role=gained] .step-tag{background:color-mix(in oklab,var(--brk) 23%,var(--bg))}
 button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .m:has(+.m):before{z-index:1;content:"";position:absolute;left:calc(var(--pad) + 11px);top:31px;bottom:-9px;width:1px;background:var(--line2)}
 .bi{position:relative;width:22px;height:22px;flex:none;border-radius:50%;background:var(--brk);display:grid;place-items:center}.bi .ic{stroke:var(--brki);display:block}.bi.q{background:var(--bg);box-shadow:inset 0 0 0 1px var(--line2)}.bi.q .ic{stroke:var(--t2)}
@@ -224,7 +228,8 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .m.gold{--w:clamp(136px,220px*var(--r,0),264px);display:flow-root;padding:0 var(--pad) 18px;border-radius:14px;background:color-mix(in oklab,var(--brk) 8%,var(--bg))}
 .m.gold:has(>.mx[hidden]){padding-bottom:0}
 .gold>.mx:not([hidden]){display:flow-root}
-.gold .mr{position:relative;min-height:44px;padding:9px 26px 8px 0;border-radius:6px;background:none!important}
+.gold .mr{position:relative;min-height:44px;padding:9px 0 8px;border-radius:6px;background:none!important}
+@container owl (min-width:900px){.gold .mr b{padding-right:26px}}
 .gold .mr .ar{position:absolute;right:0;top:12px;width:17px;height:17px;margin:0;color:var(--t2)}
 .gold .mr:is(:hover,:focus-visible) .ar{color:var(--t1)}
 .gold .mx .bt,.bq+.bt,.bt+.bq{padding-top:var(--md)}
@@ -243,40 +248,29 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .gold .bm{margin-top:1px}
 /* Too narrow for a tag column: the date and tag share a line, and every title starts on the next one. */
 @container owl (max-width:899px){
- .owl>*{--x:34px}.mr{grid-template-columns:22px 66px minmax(0,1fr);gap:1px 12px}.tk{display:flex;flex-wrap:wrap;gap:0 8px;height:auto}.tk em{margin:0;line-height:21px}.mr b{grid-column:2/4;grid-row:2}.gold .mr{padding-right:0}.gold .mr .tk{padding-right:26px}
+ .turn-tags{grid-column:2/4}
+ .owl>*{--x:34px}.mr{grid-template-columns:22px 66px minmax(0,1fr);gap:1px 12px}.tk{display:flex;flex-wrap:wrap;gap:0 8px;height:auto}.tk em{margin:0;line-height:21px}.mr b{grid-column:2/4;grid-row:2}.gold .mr .tk{padding-right:26px}
 }
+@container owl (max-width:349px){.turn-tags{grid-template-columns:minmax(0,1fr)}}
 
-/* One compatible group of measures at a time. */
+/* The authored plot and its date range. */
 .lg{display:flex;flex-wrap:wrap;gap:0 24px;min-height:20px;font-size:13px;line-height:20px;color:var(--t2);margin-bottom:8px;position:relative;padding-right:124px}
 .lg b{display:inline-block;color:var(--t1);font-weight:600}.lg>span>i{display:inline-block;width:12px;height:2px;border-radius:2px;vertical-align:middle;margin:-2px 8px 0 0}
 .lg>.src{position:absolute;right:0;top:0;line-height:20px;color:var(--t2)}
 .lg>span{min-width:0;overflow-wrap:anywhere}
-/* Keep the closed control short. The native menu and the legend name
-   each measure in full, including on a narrow phone. */
-.chart-tools,.range{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;grid-column:1/-1;width:100%;margin-bottom:4px}
-.measure,.range label{display:flex;align-items:center;gap:8px}
+.chart-tools,.range{display:flex;align-items:center;flex-wrap:wrap;grid-column:1/-1;width:100%;margin-bottom:4px}
 .chart-tools [data-zoom]{min-height:34px;text-decoration:underline dotted var(--line2);text-underline-offset:4px}
 .chart-tools [data-zoom]:hover{color:var(--t1);text-decoration:underline}
 .range{gap:8px 12px}
-.range label{gap:5px}
+.range label{display:flex;align-items:center;gap:5px}
 .range select{height:34px;border:1px solid var(--line2);border-radius:7px;padding:0 4px;background:var(--bg);color:var(--t1);cursor:pointer}
 @container owl (max-width:359px){.range{gap:4px}.range select{max-width:111px}.range label{gap:3px}}
-.measure .choice{position:relative;display:block;width:84px}
-/* WebKit can scroll to the width of a long menu item even when the
-   closed control is narrow. Constrain that control alone, keeping its
-   focus ring, the native menu and the full legend outside the clipping. */
-.measure select{display:block;width:100%;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;height:34px;appearance:none;border:1px solid var(--line2);border-radius:7px;background:var(--bg);cursor:pointer}
-.measure-count{position:absolute;inset:1px;display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:none;background:var(--bg);color:var(--t1);border-radius:6px}
-.measure-count:after{content:"";width:6px;height:6px;border:solid var(--t2);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
-.measure select:hover+.measure-count{background:var(--s1)}
 .lg>.chart-tools:not([hidden])~.src{min-height:34px}
-@container owl (min-width:352px) and (max-width:550px){
- .chart-tools{padding-right:110px}
- .lg>.chart-tools:not([hidden])~.src{position:absolute;right:0;top:0}
-}
 @container owl (max-width:550px){
  .lg{display:flex;flex-direction:column;align-items:flex-start;padding-right:0}
+ .chart-tools{padding-right:120px}
  .lg>.src{position:static;min-height:34px;padding:5px 0;margin:0}
+ .lg>.chart-tools:not([hidden])~.src{position:absolute;right:0;top:0}
 }
 /* A date belongs with its figure, including when a pair wraps. */
 .lg.dated{row-gap:6px}
@@ -315,12 +309,25 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
 .tip{position:fixed;z-index:60}
 .ntw{margin-top:12px;max-height:min(320px,55dvh);overflow:auto;overscroll-behavior:contain;scroll-padding-top:36px;scrollbar-width:thin;border-block:1px solid var(--line2);padding-block:12px;overflow-wrap:anywhere}.nn{max-width:var(--tx);margin:0 0 6px;font-size:13px;line-height:19px;color:var(--t2);text-wrap:pretty}.nn b{font-weight:600;color:var(--t1);margin-right:4px}.nn+.nt{margin-top:10px}.nt{border-collapse:collapse;font-size:13px;width:100%}.nt th{font-weight:600;color:var(--t2);text-align:left;background:var(--bg);position:sticky;top:0;z-index:1}.nt td,.nt th{padding:5px 20px 5px 0;border-bottom:1px solid var(--line);vertical-align:top}.nt td:first-child{white-space:nowrap}
 .nt th:last-child,.nt td:last-child{padding-right:4px}
-.nt th,.nt td{overflow-wrap:normal}
+.nt th,.nt td{overflow-wrap:anywhere}
 .nt td:nth-child(2){min-width:8em}
 .nt td:nth-child(3){min-width:6em}
 .nt td:nth-child(4){min-width:9em}
+.nn .unit{margin-right:4px}
 .nt a{text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
 
+
+/* On phones let the source use the entire row. Keep the table roles
+   explicit because the visual display of rows changes here. */
+@container owl (max-width:550px){
+ .nt,.nt tbody{display:block}
+ .nt thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .nt tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;border-bottom:1px solid var(--line);padding:9px 0}
+ .nt tbody tr td:nth-child(n){min-width:0;padding:0;border:none}
+ .nt td:nth-child(2){grid-column:1/-1;grid-row:2}
+ .nt td:nth-child(3){grid-column:2;grid-row:1;text-align:right;font-weight:600}
+ .nt td:nth-child(4){grid-column:1/-1;color:var(--t2)}
+}
 
 /* text */
 :is(.tm,.nob,.what,.evidence,.outcome,.review) p a{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in oklab,var(--link) 45%,transparent)}:is(.tm,.nob,.what,.evidence,.outcome,.review) p a:hover{text-decoration-color:currentColor}

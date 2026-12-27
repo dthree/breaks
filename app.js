@@ -393,40 +393,14 @@ if (el && data?.series.length) chart(el, data);
 function chart(el, o) {
   const events = o.moments.map((e, index) => ({...e, index, t: D(e.date)}));
   let ev = events, main = Math.max(0, ev.findIndex(e => e.main)), named = ev.some(e => e.nth);
-  // A unit is necessary but not sufficient. An annual flow and a balance
-  // on December 31 are different observations even in the same currency.
-  function measure(s) {
-    const text = (s.label + ' ' + (s.unit || '')).toLowerCase();
-    if (s.total) return 'step';
-    if (/\b(rank(?:ing)?s?|chart position)\b/.test(text)) return 'rank';
-    // A published lower bound cannot establish a minimum between reports.
-    if (s.suffix?.trim() === '+' || /^over\b/i.test(s.prefix)) return 'nearest';
-    if (/\b(revenues?|sales|arr|mrr|valuation|book value|annual|yearly|year[- ]end|cash on hand|each (?:year|month|week)|installations|companies signed up|completed month|point[- ]in[- ]time)\b/.test(text)) return 'nearest';
-    return 'continuous';
-  }
   const series = o.series.map((s, i) => {
-    const mode = measure(s);
-    return {...s, i, mode, prefix: s.prefix || (mode === 'rank' ? '#' : ''), suffix: s.suffix || ''};
+    return {...s, i, prefix: s.prefix || (s.mode === 'rank' ? '#' : ''), suffix: s.suffix || ''};
   });
-  // Keep the first authored comparison together. Offer each other measure once.
-  const comparable = s => {
-    const period = s.label.toLowerCase().match(/\b(daily|monthly|weekly|annual|annualized|yearly|book value|valuation|recurring|total sales)\b/)?.[0];
-    return JSON.stringify([s.unit || s.label, s.prefix, s.suffix, s.mode, period]);
-  };
-  const groups = new Map();
-  for (const s of series) {
-    const key = comparable(s);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(s);
-  }
-  const views = [...groups.values()];
-  let active = views[0];
-  const choices = views.length < 2 ? '' : `<label class="measure">Measure <span class="choice">
-    <select data-measure aria-controls="series-plot">${views.map(group =>
-      `<option value="${group[0].i}" data-series="${JSON.stringify(group.map(s => s.i))}">${curly(group[0].label)}${group.length > 1 ? ' + ' + (group.length - 1) + ' more' : ''}</option>`
-    ).join('')}</select><span aria-hidden="true" class="measure-count"></span></span></label>`;
-  // All measures keep the full event axis, even when a measure ends early.
-  const dates = [...ev.map(e => e.date), ...series.flatMap(s => s.points.map(p => p.d))];
+  // Only the authored lines and the timeline set the graph's extent.
+  // Supporting observations remain available at their original precision.
+  const selected = series.filter(s => s.plot === true);
+  const plotted = selected.length ? selected : [series[0]];
+  const dates = [...ev.map(e => e.date), ...plotted.flatMap(s => s.points.map(p => p.d))];
   // Both endpoints come from the record. Preserve month and year labels.
   const calendar = new Map();
   for (const date of dates) {
@@ -437,24 +411,24 @@ function chart(el, o) {
   let a = ts[0], b = ts.at(-1), zoomed = false, suggestion;
   const within = t => a <= t && t <= b;
   const samples = s => zoomed ? s.points.filter(p => within(D(p.d))) : s.points;
-  const notes = series.filter(s => s.note || s.fromBreak).map(s => {
+  const notes = series.map(s => {
     const first = s.points[0];
     const gap = s.fromBreak ? `No reading for ${when(s.fromBreak)}. The first was ${html(full(first.v, s))} on ${when(first.d)}. ` : '';
-    return `<p class="nn"><b>${curly(s.label)}</b> ${gap}${curly(s.note || '')}</p>`;
+    return `<p class="nn" data-series="${s.i}"><b>${curly(s.label)}</b> <span class="unit">(${curly(s.unit)})</span> ${gap}${curly(s.note || '')}</p>`;
   }).join('');
   const help = ['Dots mark recorded figures.',
-    series.some(s => s.mode === 'continuous') && '≈ marks an estimate between readings.',
-    series.some(s => s.mode === 'nearest' || s.mode === 'rank') && 'A second date identifies the nearest recorded figure.',
-    series.some(s => s.mode === 'rank') && 'First place is at the top.',
+    plotted.some(s => s.mode === 'continuous') && '≈ marks an estimate between readings.',
+    plotted.some(s => s.mode === 'nearest' || s.mode === 'rank') && 'A second date identifies the nearest recorded figure.',
+    plotted.some(s => s.mode === 'rank') && 'First place is at the top.',
     o.scale === 'tens' && 'On a log scale, equal distances represent equal ratios. Zero, where shown, sits below the positive values.',
     'A dash means no figure is available.'].filter(Boolean).join(' ');
   const rows = series.flatMap(s => s.points.map(p => {
     const amount = !s.total ? full(p.v, s) : p.add == null ? 'Undisclosed' : full(p.add, s) + (p.v === p.add ? '' : `, ${full(p.v, s)} in all`);
-    return `<tr><td><time datetime="${p.d}">${when(p.d)}</time></td><td>${curly(s.label)}</td><td>${html(amount)}</td><td><a href="${html(p.u)}" target="_blank" rel="noopener">${curly(p.t)}</a></td></tr>`;
+    return `<tr role="row"><td role="cell"><time datetime="${p.d}">${when(p.d)}</time></td><td role="cell">${curly(s.label)}</td><td role="cell">${html(amount)}</td><td role="cell"><a href="${html(p.u)}" target="_blank" rel="noopener">${curly(p.t)}</a></td></tr>`;
   })).join('');
-  el.innerHTML = `<div class="lg"><div class="chart-tools">${choices}<button type="button" data-zoom aria-controls="series-plot" aria-expanded="false" hidden>Zoom in</button></div>
+  el.innerHTML = `<div class="lg"><div class="chart-tools"><button type="button" data-zoom aria-controls="series-plot" aria-expanded="false" hidden>Zoom in</button></div>
     <div class="range" hidden><label>From <select data-from aria-controls="series-plot"></select></label><label>To <select data-to aria-controls="series-plot"></select></label></div>
-    <button type="button" class="src" aria-expanded="false" aria-controls="chart-data">Data and sources</button></div><div class="pw" id="series-plot"></div><div class="ntw" id="chart-data" role="region" aria-label="Chart data and sources" tabindex="0" hidden><p class="nn">${help}</p>${notes}<table class="nt"><thead><tr><th>Date</th><th>Measure</th><th>Value</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <button type="button" class="src" aria-expanded="false" aria-controls="chart-data">Data and sources</button></div><div class="pw" id="series-plot"></div><div class="ntw" id="chart-data" role="region" aria-label="Chart data and sources" tabindex="0" hidden><p class="nn">${help}</p>${notes}<table class="nt" role="table" aria-label="Recorded figures and sources"><thead role="rowgroup"><tr role="row"><th role="columnheader">Date</th><th role="columnheader">Measure</th><th role="columnheader">Value</th><th role="columnheader">Source</th></tr></thead><tbody role="rowgroup">${rows}</tbody></table></div>`;
   const pw = $('.pw', el), tg = $('.src', el), tb = $('.ntw', el);
   const zoom = $('[data-zoom]', el), range = $('.range', el);
   const startDate = $('[data-from]', range), endDate = $('[data-to]', range);
@@ -464,12 +438,10 @@ function chart(el, o) {
     tg.setAttribute('aria-expanded', !tb.hidden);
   };
   function updateLegend() {
-    el.dataset.activeSeries = JSON.stringify(active.map(s => s.i));
-    if (picker) $('.measure-count', el).textContent = `${picker.selectedIndex + 1} of ${views.length}`;
     $$(':scope > span[data-series]', tg.parentElement).forEach(e => e.remove());
     // Keep each number attached to its observation. A high need not be the
     // last reading, and an undisclosed addition is not a recorded balance.
-    const summaries = active.map(s => {
+    const summaries = plotted.map(s => {
       const points = s.unit === 'popularity' ? [] : samples(s).filter(p => !s.total || p.add != null);
       if (points.length < 2) return {s, points};
       const high = Math.max(...points.map(p => p.v));
@@ -498,18 +470,6 @@ function chart(el, o) {
     tg.parentElement.classList.toggle('dated', dated);
     tg.insertAdjacentHTML('beforebegin', summaries.map((r, slot) => `<span data-series="${r.s.i}" data-mode="${r.s.mode}"><i class="k${slot}"></i>${curly(r.s.label)} ${legend(r)}</span>`).join(''));
   }
-  const picker = $('select[data-measure]', el);
-  if (picker) picker.onchange = () => {
-    const next = views[picker.selectedIndex];
-    if (!next || next === active) return;
-    if (document.activeElement === $('.plot', pw)) picker.focus({preventScroll: true});
-    hide();
-    active = next;
-    updateLegend();
-    draw();
-  };
-  // A close view is a deliberate date selection. Switching measures
-  // never recenters or resets it, even when the new measure has no data.
   function setRange(start, end) {
     hide();
     zoomed = start != null;
@@ -648,16 +608,13 @@ function chart(el, o) {
     NAMES = nameRows.length ? (nameRows.length - 1) * rowHeight + 20 : 0;
     ICONS = NAMES + (named ? 28 : 11); STEM = ICONS + 11; TOP = STEM + 8;
     const yb = TOP + plotH, H = yb + 20;
-    // A wider value label must never shift the dates or undo an axis
-    // break. Reserve the same gutter across all views at this font size.
-    const axes = views.map(group => scaleFor(group, yb, plotH));
-    const gut = Math.max(...axes.map(axis => axis.gut));
-    const {scale: position, steps, said, tens} = axes[views.indexOf(active)];
+    // Keep a stable scale as the reader inspects shorter time intervals.
+    const {scale: position, steps, said, tens, gut} = scaleFor(plotted, yb, plotH);
     yOf = position;
     // Every long stretch with no moment, no number and no line through it is shortened and marked, so the part with the lines gets the room.
-    const drawn = zoomed ? [a, b] : o.series.flatMap(s => [D(s.points[0].d), D(s.points.at(-1).d)]), life = Math.max(...drawn) - Math.min(...drawn), cuts = [], inner = W - 22 - gut;
+    const drawn = zoomed ? [a, b] : plotted.flatMap(s => [D(s.points[0].d), D(s.points.at(-1).d)]), life = Math.max(...drawn) - Math.min(...drawn), cuts = [], inner = W - 22 - gut;
     const CW = n => n ? Math.min(phone ? 42 : 110, .5 * inner / n) : 0, pxOf = () => (inner - CW(cuts.length) * cuts.length) / ((b - a - cuts.reduce((n, c) => n + c[1] - c[0], 0)) || 1);
-    const empty = zoomed ? [] : ts.slice(1).map((r, i) => [ts[i], r]).filter(([p, r]) => r - p > .25 * life && !o.series.some(s => !s.dots && D(s.points[0].d) < r && D(s.points.at(-1).d) > p)).sort((p, r) => r[1] - r[0] - p[1] + p[0]);
+    const empty = zoomed ? [] : ts.slice(1).map((r, i) => [ts[i], r]).filter(([p, r]) => r - p > .25 * life && !plotted.some(s => D(s.points[0].d) < r && D(s.points.at(-1).d) > p)).sort((p, r) => r[1] - r[0] - p[1] + p[0]);
     for (const g of empty) if (pxOf() * (g[1] - g[0]) > 1.25 * CW(cuts.length + 1)) cuts.push(g); else break;
     // On phones, shortening only the longest empty stretch can still
     // leave months of readings in a few pixels. Try the gaps as a set.
@@ -732,7 +689,7 @@ function chart(el, o) {
     ev.forEach((e, i) => s += `<g class="ic${e.nth ? ' bk' : ''}" data-e="${e.index}" transform="translate(${pos[i].toFixed(1)} ${ICONS}) scale(${scale})">${e.nth ? '<circle class="bc" r="10"/>' : ''}<g transform="translate(-6.5 -6.5) scale(.5417)">${ICON[e.type || 'dot']}</g></g>`);
     // Colors follow the visible order. Data attributes retain the original
     // indices, including nonadjacent series and indices beyond the palette.
-    active.forEach((r, slot) => {
+    plotted.forEach((r, slot) => {
       const i = r.i;
       const points = lines[i] = samples(r).map(p => ({...p, t: D(p.d), x: x(D(p.d)), y: yOf(p.v)}));
       const xy = p => p.x.toFixed(2) + ' ' + p.y.toFixed(2);
@@ -768,12 +725,12 @@ function chart(el, o) {
         s += `<circle class="d${slot} obs" data-series="${i}" data-date="${q.d}" ${at} r="${radius}"/>`;
       });
     });
-    readings = active.flatMap(r => lines[r.i].filter(p => !r.total || p.add != null)).sort((a, b) => a.t - b.t);
+    readings = plotted.flatMap(r => lines[r.i].filter(p => !r.total || p.add != null)).sort((a, b) => a.t - b.t);
     suggestion = zoomed ? null : closeRange();
     zoom.hidden = !zoomed && !suggestion;
-    zoom.parentElement.hidden = !picker && zoom.hidden;
-    s += '<path class="gd"/>' + active.map((r, slot) => `<circle class="dt d${slot}" data-series="${r.i}" r="4.5" style="display:none"/>`).join('');
-    const plotLabel = active.map(r => r.label).join(', ') + (tens ? '. Log scale' : '') +
+    zoom.parentElement.hidden = zoom.hidden;
+    s += '<path class="gd"/>' + plotted.map((r, slot) => `<circle class="dt d${slot}" data-series="${r.i}" r="4.5" style="display:none"/>`).join('');
+    const plotLabel = plotted.map(r => r.label).join(', ') + (tens ? '. Log scale' : '') +
       (zoomed ? `. Showing ${when(calendar.get(a))} to ${when(calendar.get(b))} only` : '');
     const help = 'Left and right move between events. Enter opens the event. Shift with left or right moves between readings. Home and End show the first and last. Up and down scroll the popup. Escape dismisses it.';
     const focus = document.activeElement === $('.plot', pw);
@@ -829,7 +786,7 @@ function chart(el, o) {
     const event = ev[e]?.index ?? -1;
     if (!fl.hidden && fl.dataset.date === date && fl.dataset.event === String(event)) return;
     fl.dataset.date = date; fl.dataset.event = event;
-    const x = xOf(t), got = active.map(s => reading(s, t, date));
+    const x = xOf(t), got = plotted.map(s => reading(s, t, date));
     guide.setAttribute('d', e >= 0 ? '' : `M${x} ${TOP}V${bot}`); mark(e);
     dots.forEach((c, k) => {
       const point = got[k]?.point;
@@ -837,7 +794,7 @@ function chart(el, o) {
       if (point) { c.setAttribute('cx', point.x); c.setAttribute('cy', point.y); }
     });
     fl.innerHTML = (e >= 0 ? about(ev[e]) : `<time>${when(date)}</time>`) + got.map((g, k) => {
-      const s = active[k], kind = g?.kind || 'missing';
+      const s = plotted[k], kind = g?.kind || 'missing';
       // Show recorded amounts at source precision in a close view. A
       // calculated estimate stays compact, even between very large counts.
       const format = zoomed && kind !== 'estimate' ? full : compact;
@@ -941,7 +898,7 @@ function chart(el, o) {
       }
     };
     // A pending pointer or key event on the retired SVG must not change
-    // the new view. The document handlers and resize observer belong to the chart.
+    // the new date range. The document handlers and resize observer belong to the chart.
     return () => {
       svg.onfocus = svg.onblur = svg.onclick = svg.onkeydown = null;
       svg.onpointerdown = svg.onpointerup = svg.onpointermove = svg.onpointerleave = svg.onpointercancel = null;
