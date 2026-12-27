@@ -255,6 +255,15 @@ button.mr[aria-expanded=false]:hover,.m.hit>h3>.mr{background:var(--s1)}
  .lg{display:flex;flex-direction:column;align-items:flex-start;padding-right:0}
  .lg>.src{position:static;min-height:34px;padding:5px 0;margin:0}
 }
+/* A date belongs with its figure, including when a pair wraps. */
+.lg.dated{row-gap:6px}
+.lg.dated>span{max-width:100%;padding-left:20px}
+.lg.dated>span>i{margin-left:-20px}
+.lg-values{display:block}
+.lg-values>span{display:inline-block;max-width:100%}
+@container owl (min-width:551px){
+ .lg.dated{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));column-gap:16px}
+}
 .lg>span>i.do{width:7px;height:7px;border-radius:50%;margin:-2px 9px 0 2px}
 .k0{background:var(--c0)}.k1{background:var(--c1)}.k2{background:var(--c2)}.k3{background:var(--c3)}.k4{background:var(--c4)}.k5{background:var(--c5)}.k6{background:var(--c6)}.k7{background:var(--c7)}
 .pw{position:relative}.plot{display:block;cursor:crosshair;touch-action:pan-y;border-radius:4px}

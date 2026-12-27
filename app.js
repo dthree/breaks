@@ -149,19 +149,33 @@ if (home) {
     p.searchable = [fold(p.x), ...p.aliases, ...p.rows.map(([, line]) => fold(line))].join('\n');
   }
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
-  const low = s => s[0].toLowerCase() + s.slice(1), up = s => s[0].toUpperCase() + s.slice(1);
+  const up = s => s[0].toUpperCase() + s.slice(1);
+  // Filters describe whole stories. The same label can be a factor in one
+  // break and a gain from another, possibly involving someone else.
+  const roles = {
+    break: ['Break', 'Breaks'], cause: ['Behind a break', 'Behind breaks'],
+    advantage: ['Advantage gained', 'Advantages gained'],
+    success: ['Result', 'Results'], strength: ['Strength', 'Strengths']
+  };
   const words = (t, term, n) => {
-    if (term) return {h: `Results for “${term}”`, p: `${n} ${n === 1 ? 'story' : 'stories'}.`};
-    if (!t.length) return opening;
-    const types = t.filter(x => T[x].g === 'type'), rest = t.filter(x => T[x].g !== 'type');
-    const who = types.length ? T[types[0]].plural + (types.length > 1 ? ' who are also ' + list(types.slice(1).map(x => T[x].plural)) : '') : 'people and companies';
-    // A reused advantage is a cause here. Keep the direction of the relationship,
-    // and don't turn someone else's account into a claim about the subject.
-    if (rest.some(x => T[x].via || T[x].indirect && rest.length > 1)) {
-      return {h: up(who) + ' matching ' + list(rest.map(x => '“' + T[x].n + '”'))};
+    if (!term && !t.length) return opening;
+    const types = t.filter(x => T[x].g === 'type').map(x => T[x].plural);
+    const rest = t.map(x => T[x]).filter(tag => tag.g !== 'type');
+    const who = up(list(types) || 'people and companies');
+    if (!term && !rest.length) return {h: 'Unfair advantages for ' + list(types)};
+    // A plain gain or strength already explains its role in a single filter.
+    const one = rest.length === 1 && rest[0];
+    if (!term && one && (one.g === 'advantage' && /^(got|gained) /.test(one.did) ||
+        one.g === 'strength' && one.did.startsWith('are '))) return {h: who + ' that ' + one.did};
+    const parts = [];
+    if (term) parts.push(`Results for “${term}”`);
+    if (types.length) parts.push(who);
+    for (const [group, labels] of Object.entries(roles)) {
+      const names = rest.filter(tag => tag.g === group).map(tag => `“${tag.n}”`);
+      if (names.length) parts.push(labels[Number(names.length > 1)] + ' — ' + names.join(', '));
     }
-    const h = rest.length ? up(who) + ' that ' + list(rest.map(x => T[x].did)) : up('unfair advantages for ' + who);
-    return {h: t.length > 4 ? `${n} ${n === 1 ? 'story' : 'stories'}` : h};
+    const h = parts.join(' · ');
+    return term ? {h, p: `${n} ${n === 1 ? 'story' : 'stories'}.`} : {h};
   };
   const intro = (t, hits) => {
     if (hits.length < 4) return `${hits.length} of ${ix.pages.length} here.`;
@@ -399,14 +413,29 @@ function chart(el, o) {
   const key = comparable(series[0]);
   const active = series.filter(s => comparable(s) === key);
   el.dataset.activeSeries = JSON.stringify(active.map(s => s.i));
-  const range = s => {
-    if (s.unit === 'popularity') return '';
-    const values = s.points.filter(p => !s.total || p.add != null).map(p => p.v);
-    if (!values.length) return '';
-    if (values.length === 1) return compact(values[0], s);
-    const high = Math.max(...values);
-    if (s.mode !== 'rank' && high > 0 && high >= 1.5 * values.at(-1)) return `highest shown ${compact(high, s)}`;
-    return `${compact(values[0], s)} to ${compact(values.at(-1), s)}`;
+  // Keep each number attached to its observation. A high need not be the
+  // last reading, and an undisclosed addition is not a recorded balance.
+  const summaries = active.map(s => {
+    const points = s.unit === 'popularity' ? [] : s.points.filter(p => !s.total || p.add != null);
+    if (points.length < 2) return {s, points};
+    const high = Math.max(...points.map(p => p.v));
+    if (s.mode !== 'rank' && high > 0 && high >= 1.5 * points.at(-1).v) {
+      const peaks = points.filter(p => p.v === high);
+      return {s, points: [peaks[0]], peak: true, tied: peaks.length > 1};
+    }
+    return {s, points: [points[0], points.at(-1)]};
+  });
+  const periods = summaries.filter(r => r.points.length).map(r => r.points.map(p => p.d).join('/'));
+  const dated = new Set(periods).size > 1;
+  const legend = ({s, points, peak, tied}) => {
+    const head = peak ? 'highest shown ' : '';
+    const value = p => html(compact(p.v, s));
+    if (!dated) return `<b>${head}${points.map(value).join(' to ')}</b>`;
+    const readings = points.map(p => {
+      const prep = p.d.length === 10 ? 'on' : 'in';
+      return `<span><b>${head}${value(p)}</b>${tied ? ', first' : ''} ${prep} <time datetime="${p.d}">${when(p.d)}</time></span>`;
+    });
+    return `<span class="lg-values">${readings.join(' · ')}</span>`;
   };
   // All measures keep the full event axis, even when a measure ends early.
   const dates = [...ev.map(e => e.date), ...series.flatMap(s => s.points.map(p => p.d))];
@@ -432,7 +461,8 @@ function chart(el, o) {
     tb.hidden = !tb.hidden;
     tg.setAttribute('aria-expanded', !tb.hidden);
   };
-  tg.insertAdjacentHTML('beforebegin', active.map(s => `<span data-series="${s.i}" data-mode="${s.mode}"><i class="k${s.i}"></i>${curly(s.label)} <b>${html(range(s))}</b></span>`).join(''));
+  tg.parentElement.classList.toggle('dated', dated);
+  tg.insertAdjacentHTML('beforebegin', summaries.map(r => `<span data-series="${r.s.i}" data-mode="${r.s.mode}"><i class="k${r.s.i}"></i>${curly(r.s.label)} ${legend(r)}</span>`).join(''));
   // From the top down: the break names, the icons, then the lines. Each has its own row, so nothing can sit on top of a name.
   let NAMES = 0, ICONS, STEM, TOP;
   let act = main, xs = [], pos = [], names = [], W = 0, lines = [], readings = [], dots = [], guide, fl, xOf, yOf, tOf, cut, t0, t1, bot;
@@ -613,6 +643,9 @@ function chart(el, o) {
     const plotLabel = active.map(r => r.label).join(', ');
     const help = 'Left and right move between events. Enter opens the event. Shift with left or right moves between readings. Home and End show the first and last. Up and down scroll the popup. Escape dismisses it.';
     const focus = document.activeElement === $('.plot', pw);
+    // Reserve the plotted height while the SVG is replaced. Otherwise a
+    // font redraw can momentarily shorten the page and move a reader below.
+    pw.style.height = H + 'px';
     pw.innerHTML = `<svg class="plot" tabindex="0" role="group" aria-label="${html(plotLabel)}. ${help}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg><div class="fl" role="status" aria-atomic="true" hidden></div>`;
     guide = $('.gd', pw); dots = $$('.dt', pw); fl = $('.fl', pw);
     const svg = $('.plot', pw);
@@ -781,12 +814,30 @@ addEventListener('keydown', e => { if (e.key === 'Tab') document.documentElement
 addEventListener('pointerdown', () => document.documentElement.classList.remove('kb'), true);
 
 addEventListener('hashchange', land);
-if (location.hash && !home) {
+if (location.hash && !home && document.activeElement === document.body) {
   land();
-  const entry = location.href;
-  // WebKit may scroll to the native fragment *after* load. Let the chart,
-  // type and gallery settle before positioning the linked section again.
-  addEventListener('pageshow', () => setTimeout(() => {
-    if (location.href === entry) land();
-  }), {once: true});
+  const entry = location.href, heading = document.activeElement;
+  // The browser can finish processing the native fragment after our first
+  // focus, even after pageshow. Only repair that loss during initial load.
+  const arrival = new AbortController(), stop = () => arrival.abort();
+  const watch = {signal: arrival.signal, capture: true, passive: true};
+  const current = () => !arrival.signal.aborted && location.href === entry;
+  for (const name of ['pointerdown', 'touchstart', 'click', 'wheel', 'keydown', 'pagehide', 'hashchange']) {
+    addEventListener(name, stop, watch);
+  }
+  addEventListener('focusin', e => { if (e.target !== heading) stop(); }, watch);
+  if (heading?.matches('.m .mr')) {
+    heading.addEventListener('focusout', e => {
+      if (e.relatedTarget) return stop();
+      queueMicrotask(() => {
+        if (current() && document.activeElement === document.body && document.hasFocus()) {
+          heading.focus({preventScroll: true});
+        }
+      });
+    }, watch);
+  }
+  addEventListener('pageshow', () => requestAnimationFrame(() => {
+    if (current()) land();
+    stop();
+  }), watch);
 }
